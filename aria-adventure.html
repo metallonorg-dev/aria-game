@@ -1,0 +1,1565 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Indigolf — Aria (Kapitel 1)</title>
+<style>
+  body {
+    background: #0e1a16;
+    color: #e8d090;
+    font-family: Georgia, 'Times New Roman', serif;
+    margin: 0;
+    padding: 18px 12px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+  h2 {
+    color: #95d5b2;
+    font-style: italic;
+    font-size: 14px;
+    font-weight: normal;
+    margin: 0 0 14px;
+  }
+  .logos {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    margin: 0 0 12px;
+  }
+  .logos img {
+    display: block;
+    height: 72px;
+    width: auto;
+  }
+  .logos img.pixel {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  canvas {
+    display: block;
+    width: 960px;
+    height: 600px;
+    background: #000;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    border: 3px solid #d4a017;
+    box-shadow: 0 0 24px rgba(0,0,0,0.6);
+    cursor: crosshair;
+  }
+  #err {
+    display: none;
+    width: 960px;
+    margin-top: 10px;
+    padding: 10px 14px;
+    background: #4a0a0a;
+    color: #ffe0e0;
+    font-family: monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+    border: 1px solid #ff6060;
+    border-radius: 4px;
+  }
+  .hint { color: #5a6a5a; font-size: 11px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="logos">
+  <img src="indigolf-logo.png" alt="Indigolf">
+  <img class="pixel" src="aria-adventure-logo-pixel.png" alt="Indigolf (Pixel)">
+</div>
+<h2>Golf ist mehr als ein Sport. Es ist ein Lebensgefühl.</h2>
+<canvas id="c" width="480" height="300"></canvas>
+<div id="err"></div>
+<div class="hint">Linksklick: Verb/Objekt/Laufen · Rechtsklick auf Objekt: Anschauen</div>
+
+<script>
+"use strict";
+
+const errBox = document.getElementById('err');
+function showErr(msg) {
+  errBox.style.display = 'block';
+  errBox.textContent = (errBox.textContent ? errBox.textContent + '\n' : '') + msg;
+}
+window.addEventListener('error', (ev) => {
+  showErr('[JS] ' + ev.message + '  @' + (ev.filename||'?') + ':' + ev.lineno);
+});
+window.addEventListener('unhandledrejection', (ev) => {
+  showErr('[promise] ' + (ev.reason && ev.reason.message || ev.reason));
+});
+
+try {
+
+const cvs = document.getElementById('c');
+const ctx = cvs.getContext('2d', { alpha: false });
+ctx.imageSmoothingEnabled = false;
+
+const W = 480, H = 300;
+const GAME_H = 210;
+const UI_TOP = GAME_H;
+
+const C = {
+  black:'#000', white:'#ffffff', red:'#e63946',
+  sky1:'#79b8e8', sky2:'#a9d4f0', cloud:'#ffffff',
+  sun:'#ffd45a', sun_glow:'#ffb430',
+  grass1:'#4a9d3f', grass2:'#3a8530', grass3:'#2d6a24', grass_dark:'#1e4a1a',
+  fairway1:'#6ab84a', fairway2:'#5aa83a',
+  sand:'#e6d078',
+  water:'#3a7bd5', water_hi:'#5aa0f0',
+  flag:'#e63946', flag_shadow:'#a0202a', flagpole:'#cccccc',
+  tree_trunk:'#4a2f1a', tree_leaves1:'#2d5a2d', tree_leaves2:'#1e441e',
+  hole:'#0a0a0a', ball:'#f8f8f0', ball_shadow:'#c0c0b0',
+  bag:'#5a3a1e', bag_hi:'#7a4a2a', club:'#aaaaaa', club_grip:'#1a1a1a',
+  sign:'#8a5a2a', sign_text:'#2a1a0a',
+  cart:'#f0e060', cart_dark:'#a0a030', cart_tire:'#1a1a1a',
+  skin:'#c89070', skin_dark:'#a07050',
+  hair:'#2b1810',
+  polo:'#f8f8f8', polo_shadow:'#c0c0c0',
+  skirt:'#5a7a4a',
+  socks:'#f0f0f0', shoes:'#2a2a2a',
+  pajamas:'#e85a9a', pajamas_dark:'#a03a6a',
+  bruno1:'#e8c882', bruno2:'#c8a862', bruno3:'#8a6a3a',
+  tongue:'#e05a7a',
+  wall1:'#f2eadc', wall2:'#d8ccb4', wall_cold:'#aabac4',
+  floor1:'#b08454', floor2:'#8a6440',
+  window_sky:'#9ec5d8', window_sky_sun:'#f0b878', window_sky_night:'#1a2a4a',
+  frame:'#3a2818',
+  door:'#5a3a1e', door_dark:'#3a2410', doorknob:'#d4a017',
+  mat_green:'#3a7a3a', mat_trim:'#1e4a1e',
+  bed_frame:'#4a2f1a', bed_sheet:'#ead8b8', bed_pillow:'#ffffff', bed_cover:'#a0303a',
+  plant_pot:'#8a5a2a', plant1:'#2d7a2d', plant2:'#4aa84a',
+  photo_frame:'#d4a017', photo:'#6a8a6a',
+  board:'#8a5a2a', board_dark:'#5a3a1e', board_hole:'#2a1a0a',
+  lamp_wire:'#2a2a2a', lamp_shade:'#f0e060', lamp_off:'#6a5a3a',
+  key:'#d4a017', key_dark:'#a07010',
+  stair1:'#8a7a60', stair2:'#6a5a44',
+  doormat:'#8a3a3a', doormat_text:'#f0e0a0',
+  ui_bg:'#2a1a0a', ui_bg2:'#1a0e05',
+  ui_fg:'#e8d090', ui_fg_dim:'#8a7a5a',
+  ui_hover:'#ffe060', ui_active:'#ff8030',
+  ui_border:'#d4a017',
+  speech_bg:'#fff8e0', speech_border:'#2a1a0a', speech_text:'#1a0e05'
+};
+
+const VERBS = ['Benutzen', 'Öffnen', 'Anschauen', 'Nehmen', 'Reden'];
+const DEFAULT_VERB = 'Anschauen';
+
+const state = {
+  scene: 'title',
+  phase: 'enter',
+  t: 0,
+  verb: DEFAULT_VERB,
+  activeItem: null,
+  hover: null,
+  aria: { x: 240, y: 177, tx: 240, ty: 177, dir: 1, walkFrame: 0, swinging: 0, inPajamas:false, sleeping:false, hidden:false },
+  inv: [],
+  speech: null,
+  fade: 0,
+  fadeTarget: 0,
+  fadeCb: null,
+  sunset: 0,
+  f: {
+    clubTaken: false,
+    ballInHole: false,
+    brunoBark: 0,
+    titleBlink: 0,
+    keyFound: false,
+    doorOpen: false,
+    ballOnBoard: false,
+    lightOn: false,
+    sleepStarted: 0,
+  }
+};
+
+function say(text, duration=2400) {
+  state.speech = { text, until: performance.now() + duration };
+}
+function clearSpeech() { state.speech = null; }
+function dist(ax, ay, bx, by) { const dx=ax-bx, dy=ay-by; return Math.sqrt(dx*dx+dy*dy); }
+function rand(a,b){ return a + Math.random()*(b-a); }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+
+function fadeTo(target, cb) {
+  state.fadeTarget = target;
+  state.fadeCb = cb || null;
+}
+
+// --- Scenes: hotspots ---
+// Each hotspot: { id, name, rect:[x,y,w,h], approachX, approachY?, hidden? }
+
+function hotspotsGolf() {
+  const hs = [
+    { id:'bag',   name:'Golftasche', rect:[36,129,33,63],  approachX:78,  approachY:183, hidden: state.f.clubTaken },
+    { id:'bruno', name:'Bruno',      rect:[87,168,36,27],  approachX:138, approachY:186 },
+    { id:'ball',  name:'Golfball',   rect:[207,168,15,15], approachX:201, approachY:183, hidden: state.f.ballInHole },
+    { id:'flag',  name:'Fahne',      rect:[384,111,18,54], approachX:357, approachY:165 },
+    { id:'sign',  name:'Schild',     rect:[150,150,39,21], approachX:162, approachY:183 },
+    { id:'cart',  name:'Golfcart',   rect:[264,144,51,30], approachX:273, approachY:183 },
+    { id:'pond',  name:'Teich',      rect:[294,186,78,15], approachX:315, approachY:195 },
+    { id:'tree_l',name:'Kiefer',     rect:[3,90,45,69],    approachX:45,  approachY:183 },
+    { id:'tree_r',name:'Kiefer',     rect:[429,84,48,78],  approachX:429, approachY:183 },
+    { id:'sun',   name:'Sonne',      rect:[393,21,33,33],  approachX:240, approachY:183 },
+    { id:'sky',   name:'Himmel',     rect:[0,0,W,78],      approachX:240, approachY:183 },
+  ];
+  return hs.filter(h => !h.hidden);
+}
+
+function hotspotsDoor() {
+  return [
+    { id:'door',    name:'Wohnungstür',   rect:[192,45,96,144],  approachX:237, approachY:183 },
+    { id:'doormat', name:'Fußmatte',      rect:[174,183,132,18], approachX:240, approachY:192, hidden: state.f.keyFound },
+    { id:'bell',    name:'Klingel',       rect:[294,99,15,15],   approachX:285, approachY:183 },
+    { id:'note',    name:'Zettel',        rect:[201,72,27,21],   approachX:225, approachY:183 },
+    { id:'stairs',  name:'Treppe',        rect:[0,150,105,60],   approachX:75,  approachY:186 },
+    { id:'window',  name:'Fenster',       rect:[330,30,129,132], approachX:390, approachY:183 },
+    { id:'floor',   name:'Flur',          rect:[0,204,W,6],      approachX:240, approachY:192 },
+  ].filter(h => !h.hidden);
+}
+
+function hotspotsApt() {
+  return [
+    { id:'switch',   name:'Lichtschalter', rect:[5,87,15,21],    approachX:36,  approachY:186 },
+    { id:'window',   name:'Fenster',       rect:[27,15,111,129], approachX:81,  approachY:183 },
+    { id:'photo',    name:'Foto von Papa', rect:[150,30,30,36],  approachX:168, approachY:183 },
+    { id:'board',    name:'Sammelboard',   rect:[195,21,141,105],approachX:267, approachY:183 },
+    { id:'plant',    name:'Monstera',      rect:[417,81,48,81],  approachX:414, approachY:183 },
+    { id:'closet',   name:'Kleiderschrank',rect:[348,63,69,99],  approachX:351, approachY:186 },
+    { id:'bed',      name:'Bett',          rect:[336,144,138,60],approachX:390, approachY:192 },
+    { id:'lamp',     name:'Lampe',         rect:[225,6,24,27],   approachX:237, approachY:183 },
+    { id:'mat',      name:'Putting-Matte', rect:[183,180,174,18],approachX:315, approachY:192 },
+    { id:'ballMat',  name:'Golfball',      rect:[276,183,12,9],  approachX:276, approachY:192,
+      hidden: !state.f.ballOnBoard },
+  ].filter(h => !h.hidden);
+}
+
+function hotspotsForScene() {
+  if (state.scene === 'golf') return hotspotsGolf();
+  if (state.scene === 'door') return hotspotsDoor();
+  if (state.scene === 'apartment') return hotspotsApt();
+  return [];
+}
+
+const LOOK = {
+  bag:     'Meine Golftasche. Papa hat sie mir zum 25. geschenkt.',
+  bruno:   'Bruno, Sabines Golden Retriever. Beste Begleitung.',
+  ball:    'Mein Titleist. Jetzt rein mit dir!',
+  flag:    'Loch 18. Die Fahne flattert einladend.',
+  sign:    '"Loch 18 · 142 m · Par 3"',
+  cart:    'Der Greenkeeper mit seinem Cart. Winkt kurz.',
+  pond:    'Wasserhindernis. Hoffentlich knapp vorbei.',
+  tree_l:  'Robuste Brandenburger Kiefer.',
+  tree_r:  'Noch eine Kiefer. Schlank, schön.',
+  sun:     'Die Sonne meint es gut heute.',
+  sky:     'Blauer Himmel, Wölkchen. Wie im Bilderbuch.',
+  door:    'Meine Wohnungstür. Nummer 4b.',
+  doormat: '"Herzlich willkommen" — etwas abgelaufen.',
+  bell:    'Die Klingel. Für Gäste.',
+  note:    'Zettel von Sabine: "Hab Bruno mitgenommen, bis gleich! — S."',
+  stairs:  'Das Treppenhaus. Vierter Stock, Altbau.',
+  window:  'Fenster zum Hof.',
+  floor:   'Alter Dielenboden.',
+  switch:  'Lichtschalter. Standard, nix Besonderes.',
+  photo:   'Papa auf dem Platz, 1996. Ohne ihn wäre ich keine Golferin. Danke, Papa.',
+  board:   'Mein Ball-Sammelboard. 17 Löcher, ein Platz noch frei.',
+  plant:   'Monstera. Lebt noch — kleines Wunder.',
+  closet:  'Mein Kleiderschrank. Alles ordentlich. Meistens.',
+  bed:     'Mein Bett. Verführerisch gemütlich.',
+  lamp:    'IKEA-Lampe. Standard.',
+  mat:     'Putting-Matte. Jeden Tag 10 Minuten.',
+  ballMat: 'Mein Turnierball. Souvenir Nummer 18.',
+};
+
+// --- Verb handling ---
+function verbOn(hotspot) {
+  const v = state.verb;
+  const id = hotspot.id;
+  const combo = state.activeItem;
+
+  if (v === 'Benutzen' && combo) {
+    return useItemOn(combo, id);
+  }
+
+  if (state.scene === 'golf') return golfVerb(v, id);
+  if (state.scene === 'door') return doorVerb(v, id);
+  if (state.scene === 'apartment') return aptVerb(v, id);
+}
+
+function useItemOn(itemId, targetId) {
+  if (itemId === 'club' && targetId === 'ball' && state.scene === 'golf' && !state.f.ballInHole) {
+    swingAndChipIn();
+    state.activeItem = null;
+    return;
+  }
+  if (itemId === 'key' && targetId === 'door' && state.scene === 'door' && !state.f.doorOpen) {
+    state.f.doorOpen = true;
+    say('Klick — auf. Geschafft.', 1500);
+    state.activeItem = null;
+    setTimeout(() => {
+      fadeTo(1, () => {
+        state.scene = 'apartment';
+        state.phase = 'enter';
+        state.aria.x = 30; state.aria.y = 186; state.aria.tx = 90; state.aria.ty = 186; state.aria.dir = 1;
+        say('Zuhause. Was für eine Runde.', 2400);
+        fadeTo(0);
+      });
+    }, 1600);
+    return;
+  }
+  if (itemId === 'ball' && targetId === 'board' && state.scene === 'apartment' && !state.f.ballOnBoard) {
+    state.inv = state.inv.filter(i => i.id !== 'ball');
+    state.f.ballOnBoard = true;
+    say('Platz 18 — endlich voll. Siebzehn Jahre Sammeln.', 3200);
+    return;
+  }
+  say('Das passt nicht zusammen.', 1600);
+  state.activeItem = null;
+}
+
+function golfVerb(v, id) {
+  if (id === 'bag') {
+    if (v === 'Nehmen' || v === 'Öffnen' || v === 'Benutzen') {
+      if (!state.f.clubTaken) {
+        state.f.clubTaken = true;
+        state.inv.push({ id:'club', name:'Eisen 9' });
+        say('Eisen 9. Für 140 Meter perfekt.', 1800);
+      }
+      return;
+    }
+    if (v === 'Reden') { say('Mit einer Tasche redet man nicht, Aria.', 1800); return; }
+    say(LOOK.bag);
+    return;
+  }
+  if (id === 'bruno') {
+    if (v === 'Reden' || v === 'Benutzen') {
+      say('Na mein Guter! Pass gut auf! *krauel*', 1800);
+      state.f.brunoBark = state.t + 60;
+      return;
+    }
+    if (v === 'Nehmen') { say('Bruno ist kein Gepäckstück.', 1800); return; }
+    say(LOOK.bruno);
+    return;
+  }
+  if (id === 'ball') {
+    if (v === 'Nehmen') { say('Auf dem Fairway liegen lassen — da schlag ich ihn.', 1800); return; }
+    if (v === 'Benutzen') {
+      if (state.inv.find(i=>i.id==='club')) {
+        say('Erst den Schläger anwählen, dann auf den Ball klicken.', 2200);
+      } else {
+        say('Ich brauche einen Schläger!', 1600);
+      }
+      return;
+    }
+    say(LOOK.ball);
+    return;
+  }
+  if (id === 'flag') {
+    if (v === 'Nehmen') { say('Die Fahne lass ich schön stehen.', 1600); return; }
+    if (v === 'Benutzen') { say('Da rein mit dem Ball!', 1600); return; }
+    say(LOOK.flag);
+    return;
+  }
+  if (id === 'sign')  { say(LOOK.sign); return; }
+  if (id === 'cart')  { say(LOOK.cart); return; }
+  if (id === 'pond')  {
+    if (v === 'Benutzen') { say('Nein, da bade ich NICHT.', 1800); return; }
+    say(LOOK.pond); return;
+  }
+  if (id === 'tree_l'){ say(LOOK.tree_l); return; }
+  if (id === 'tree_r'){ say(LOOK.tree_r); return; }
+  if (id === 'sun')   { say(LOOK.sun); return; }
+  if (id === 'sky')   { say(LOOK.sky); return; }
+}
+
+function swingAndChipIn() {
+  state.aria.swinging = state.t + 36;
+  say('Ausholen... und... durchziehen!', 1600);
+  setTimeout(() => {
+    state.f.ballInHole = true;
+    state.f.brunoBark = state.t + 120;
+    say('CHIP-IN!! Birdie auf Loch 18!!', 2600);
+  }, 900);
+  setTimeout(() => {
+    say('Bruno! Siehst du das? Ab nach Hause.', 2600);
+  }, 3400);
+  setTimeout(() => {
+    fadeTo(1, () => {
+      state.scene = 'door';
+      state.phase = 'enter';
+      state.aria.x = 30; state.aria.y = 186; state.aria.tx = 90; state.aria.ty = 186; state.aria.dir = 1;
+      say('Vierter Stock. Wo ist mein Schlüssel?', 2400);
+      fadeTo(0);
+    });
+  }, 6400);
+}
+
+function doorVerb(v, id) {
+  if (id === 'door') {
+    if (v === 'Öffnen' || v === 'Benutzen') {
+      if (!state.f.doorOpen) {
+        say('Abgeschlossen. Ich brauche den Schlüssel.', 2000);
+      }
+      return;
+    }
+    say(LOOK.door); return;
+  }
+  if (id === 'doormat') {
+    if (v === 'Anschauen') { say(LOOK.doormat); return; }
+    if (v === 'Nehmen' || v === 'Öffnen' || v === 'Benutzen') {
+      if (!state.f.keyFound) {
+        state.f.keyFound = true;
+        state.inv.push({ id:'key', name:'Schlüssel' });
+        say('Unter der Matte. Klassiker. Hab einen Schlüssel.', 2400);
+      }
+      return;
+    }
+  }
+  if (id === 'bell') {
+    if (v === 'Benutzen' || v === 'Öffnen') { say('Zu Hause ist niemand. Logisch.', 2000); return; }
+    say(LOOK.bell); return;
+  }
+  if (id === 'note')   { say(LOOK.note); return; }
+  if (id === 'stairs') {
+    if (v === 'Benutzen') { say('Zurück ins Treppenhaus? Nein — hier ist zuhause.', 2200); return; }
+    say(LOOK.stairs); return;
+  }
+  if (id === 'window') { say(LOOK.window); return; }
+  if (id === 'floor')  { say(LOOK.floor); return; }
+}
+
+function aptVerb(v, id) {
+  if (id === 'switch') {
+    if (v === 'Benutzen' || v === 'Öffnen') {
+      if (state.sunset > 0.5) {
+        state.f.lightOn = !state.f.lightOn;
+        say(state.f.lightOn ? 'Klick — Licht an.' : 'Klick — Licht aus.', 1400);
+      } else {
+        say('Noch hell genug.', 1600);
+      }
+      return;
+    }
+    say(LOOK.switch); return;
+  }
+  if (id === 'board') {
+    if (v === 'Benutzen') {
+      if (state.inv.find(i=>i.id==='ball')) {
+        if (!state.f.ballOnBoard) {
+          state.inv = state.inv.filter(i=>i.id!=='ball');
+          state.f.ballOnBoard = true;
+          say('Platz 18 — endlich voll. Siebzehn Jahre Sammeln.', 3200);
+        }
+      } else if (state.f.ballOnBoard) {
+        say('Komplett. Alle 18.', 1600);
+      } else {
+        say('Ich brauche den Ball dazu.', 1600);
+      }
+      return;
+    }
+    say(LOOK.board); return;
+  }
+  if (id === 'ballMat') {
+    if (v === 'Nehmen') {
+      if (!state.inv.find(i=>i.id==='ball')) {
+        state.inv.push({ id:'ball', name:'Turnierball' });
+        say('Den hab ich. Jetzt aufs Board.', 1800);
+      }
+      return;
+    }
+    say(LOOK.ballMat); return;
+  }
+  if (id === 'bed') {
+    if (v === 'Benutzen' || v === 'Öffnen') {
+      if (!state.f.ballOnBoard) { say('Erst der Ball aufs Board. Tradition.', 2200); return; }
+      if (state.sunset < 0.6) { say('Noch zu früh. Erst die Sonne lassen.', 2000); return; }
+      if (state.f.lightOn) { say('Erst das Licht aus.', 1600); return; }
+      state.aria.sleeping = true;
+      state.f.sleepStarted = state.t;
+      setTimeout(() => {
+        fadeTo(1, () => {
+          state.scene = 'end';
+          state.phase = 'enter';
+        });
+      }, 2000);
+      return;
+    }
+    say(LOOK.bed); return;
+  }
+  if (id === 'window') {
+    if (state.sunset < 0.3) say('Schöne Aussicht. Fernsehturm, Dächer, Spree.');
+    else if (state.sunset < 0.8) say('Sonnenuntergang über der Stadt. Richtig Kitsch.');
+    else say('Nacht über Berlin. Sterne, Mond, Fernsehturm.');
+    return;
+  }
+  if (id === 'photo') { say(LOOK.photo, 3200); return; }
+  if (id === 'plant') {
+    if (v === 'Benutzen') { say('Nein, gegossen hab ich sie gestern.', 1800); return; }
+    say(LOOK.plant); return;
+  }
+  if (id === 'closet') {
+    if (v === 'Öffnen' || v === 'Benutzen') { say('Pyjama — aber erst nach dem Board.', 2000); return; }
+    say(LOOK.closet); return;
+  }
+  if (id === 'lamp')  { say(LOOK.lamp); return; }
+  if (id === 'mat')   { say(LOOK.mat); return; }
+}
+
+// ================================================================
+// RENDERING
+// ================================================================
+
+function drawSky(t) {
+  for (let y=0; y<78; y++) {
+    const k = y / 78;
+    ctx.fillStyle = k < 0.5 ? C.sky1 : C.sky2;
+    ctx.fillRect(0, y, W, 1);
+  }
+  const cx = ((t*0.22) % (W+90)) - 45;
+  drawCloud(cx, 18);
+  drawCloud((cx + 240) % (W+90) - 45, 33);
+  drawCloud((cx + 360) % (W+90) - 45, 12);
+}
+function drawCloud(x, y) {
+  ctx.fillStyle = C.cloud;
+  ctx.fillRect(x, y+3, 27, 6);
+  ctx.fillRect(x+4, y, 18, 9);
+  ctx.fillRect(x+9, y-3, 12, 12);
+}
+function drawSun(x, y, r) {
+  ctx.fillStyle = C.sun_glow;
+  ctx.fillRect(x-r-3, y-1, (r+3)*2, 3);
+  ctx.fillRect(x-1, y-r-3, 3, (r+3)*2);
+  ctx.fillStyle = C.sun;
+  for (let dy=-r; dy<=r; dy++) {
+    for (let dx=-r; dx<=r; dx++) {
+      if (dx*dx+dy*dy <= r*r) ctx.fillRect(x+dx, y+dy, 1, 1);
+    }
+  }
+}
+
+// ---------- GOLF SCENE ----------
+function drawGolfScene(t) {
+  drawSky(t);
+  drawSun(408, 39, 12);
+
+  // Distant hills
+  ctx.fillStyle = C.grass_dark;
+  for (let x=0; x<W; x++) {
+    const h = 9 + Math.round(6*Math.sin(x*0.03) + 4*Math.sin(x*0.07+1));
+    ctx.fillRect(x, 72, 1, h);
+  }
+
+  // Rough grass
+  ctx.fillStyle = C.grass2;
+  ctx.fillRect(0, 78, W, GAME_H-78);
+  // Fairway band
+  ctx.fillStyle = C.fairway1;
+  ctx.beginPath();
+  ctx.moveTo(90, 210); ctx.lineTo(180, 210);
+  ctx.lineTo(270, 135); ctx.lineTo(225, 135); ctx.closePath();
+  ctx.fill();
+  // Fairway texture dots
+  ctx.fillStyle = C.fairway2;
+  for (let i=0;i<60;i++) {
+    const rx = 105 + (i*7)%135;
+    const ry = 142 + (i*11)%63;
+    ctx.fillRect(rx, ry, 1, 1);
+  }
+  // Rough grass texture
+  ctx.fillStyle = C.grass3;
+  for (let i=0;i<160;i++) {
+    const rx = (i*37) % W;
+    const ry = 82 + ((i*23) % (GAME_H-82));
+    ctx.fillRect(rx, ry, 1, 1);
+  }
+
+  // Pond
+  ctx.fillStyle = C.water;
+  ctx.fillRect(297, 189, 72, 9);
+  ctx.fillRect(303, 186, 60, 3);
+  ctx.fillRect(309, 198, 48, 3);
+  ctx.fillStyle = C.water_hi;
+  const wave = Math.floor(t/8) % 3;
+  ctx.fillRect(315 + wave*3, 191, 9, 1);
+  ctx.fillRect(342 + wave*3, 194, 9, 1);
+
+  // Trees
+  drawTree(24, 159);
+  drawTree(447, 162);
+
+  // Sign
+  ctx.fillStyle = C.sign;
+  ctx.fillRect(153, 156, 36, 15);
+  ctx.fillStyle = C.sign_text;
+  ctx.fillRect(156, 159, 30, 1);
+  ctx.fillRect(156, 162, 21, 1);
+  ctx.fillRect(156, 165, 27, 1);
+  ctx.fillStyle = C.bag;
+  ctx.fillRect(157, 168, 3, 5);
+  ctx.fillRect(181, 168, 3, 5);
+
+  // Golf cart
+  {
+    const cx = 267;
+    ctx.fillStyle = C.cart;
+    ctx.fillRect(cx, 150, 48, 18);
+    ctx.fillStyle = C.cart_dark;
+    ctx.fillRect(cx, 144, 48, 6);
+    ctx.fillRect(cx+3, 156, 42, 3);
+    ctx.fillStyle = C.cart_tire;
+    ctx.fillRect(cx+6, 168, 6, 6);
+    ctx.fillRect(cx+36, 168, 6, 6);
+  }
+
+  // Flag + hole
+  const holeX = 393, holeY = 168;
+  ctx.fillStyle = C.hole;
+  ctx.fillRect(holeX-6, holeY, 12, 4);
+  ctx.fillStyle = C.flagpole;
+  ctx.fillRect(holeX-1, 111, 2, 57);
+  const fw = 15 + Math.sin(t*0.1)*1.5;
+  ctx.fillStyle = C.flag;
+  ctx.fillRect(holeX, 111, Math.round(fw), 9);
+  ctx.fillStyle = C.flag_shadow;
+  ctx.fillRect(holeX, 119, Math.round(fw), 2);
+
+  // Bag (unless taken)
+  if (!state.f.clubTaken) {
+    const bx = 45;
+    ctx.fillStyle = C.bag;
+    ctx.fillRect(bx, 150, 18, 42);
+    ctx.fillStyle = C.bag_hi;
+    ctx.fillRect(bx, 150, 18, 4);
+    ctx.fillRect(bx, 150, 3, 42);
+    ctx.fillStyle = C.club_grip;
+    ctx.fillRect(bx+4, 135, 3, 15);
+    ctx.fillRect(bx+10, 138, 3, 12);
+    ctx.fillStyle = C.club;
+    ctx.fillRect(bx+3, 132, 6, 3);
+    ctx.fillRect(bx+9, 135, 6, 3);
+  }
+
+  // Ball (unless in hole)
+  if (!state.f.ballInHole) {
+    const ball = computeBallPos();
+    ctx.fillStyle = C.ball_shadow;
+    ctx.fillRect(ball.x-3, ball.y+2, 6, 2);
+    ctx.fillStyle = C.ball;
+    ctx.fillRect(ball.x-3, ball.y-3, 6, 6);
+  } else {
+    ctx.fillStyle = C.ball;
+    ctx.fillRect(holeX-1, holeY, 3, 2);
+  }
+
+  // Bruno
+  drawBruno(108, 177, t);
+
+  drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
+}
+
+let _ball = { x: 213, y: 183, flying: false, startT: 0 };
+function computeBallPos() {
+  if (!_ball.flying) return { x: _ball.x, y: _ball.y };
+  const u = (state.t - _ball.startT) / 24;
+  if (u < 0) return { x: _ball.x, y: _ball.y };
+  if (u >= 1) return { x: 393, y: 168 };
+  const sx = 213, sy = 183, ex = 393, ey = 168;
+  const x = sx + (ex-sx)*u;
+  const arc = -21 * Math.sin(u * Math.PI);
+  const y = sy + (ey-sy)*u + arc;
+  return { x: Math.round(x), y: Math.round(y) };
+}
+
+function drawTree(cx, baseY) {
+  ctx.fillStyle = C.tree_trunk;
+  ctx.fillRect(cx-3, baseY-30, 6, 30);
+  ctx.fillStyle = C.tree_leaves1;
+  ctx.fillRect(cx-15, baseY-72, 30, 21);
+  ctx.fillRect(cx-21, baseY-63, 42, 21);
+  ctx.fillRect(cx-18, baseY-45, 36, 18);
+  ctx.fillStyle = C.tree_leaves2;
+  ctx.fillRect(cx-15, baseY-66, 6, 6);
+  ctx.fillRect(cx+3, baseY-57, 6, 6);
+  ctx.fillRect(cx-6, baseY-36, 6, 6);
+}
+
+function drawBruno(x, y, t) {
+  const barking = state.f.brunoBark > state.t;
+  const wag = Math.floor(t/6) % 2;
+  // Body
+  ctx.fillStyle = C.bruno1;
+  ctx.fillRect(x-12, y-9, 21, 9);
+  ctx.fillStyle = C.bruno2;
+  ctx.fillRect(x-12, y-3, 21, 3);
+  // Legs
+  ctx.fillRect(x-10, y, 3, 3);
+  ctx.fillRect(x-4,  y, 3, 3);
+  ctx.fillRect(x+2,  y, 3, 3);
+  ctx.fillRect(x+6,  y, 3, 3);
+  // Head
+  ctx.fillStyle = C.bruno1;
+  ctx.fillRect(x+6, y-15, 12, 9);
+  ctx.fillRect(x+15, y-13, 3, 6);
+  // Ear
+  ctx.fillStyle = C.bruno3;
+  ctx.fillRect(x+6, y-17, 5, 6);
+  // Eye
+  ctx.fillStyle = C.black;
+  ctx.fillRect(x+12, y-12, 2, 2);
+  // Nose
+  ctx.fillRect(x+16, y-9, 2, 2);
+  // Tail (wag)
+  ctx.fillStyle = C.bruno2;
+  if (wag) ctx.fillRect(x-16, y-9, 5, 3);
+  else      ctx.fillRect(x-16, y-6, 5, 3);
+  // Bark
+  if (barking) {
+    ctx.fillStyle = C.ui_fg;
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('WUFF!', x+9, y-21);
+  }
+}
+
+// ---------- DOOR SCENE ----------
+function drawDoorScene(t) {
+  for (let y=0; y<GAME_H; y++) {
+    const k = y / GAME_H;
+    ctx.fillStyle = k < 0.7 ? C.wall1 : C.wall2;
+    ctx.fillRect(0, y, W, 1);
+  }
+  // Floor
+  ctx.fillStyle = C.floor1;
+  ctx.fillRect(0, 192, W, 18);
+  ctx.fillStyle = C.floor2;
+  for (let x=0;x<W;x+=18) ctx.fillRect(x, 195, 1, 15);
+  for (let x=0;x<W;x+=36) ctx.fillRect(x, 201, 1, 9);
+
+  // Baseboard
+  ctx.fillStyle = C.frame;
+  ctx.fillRect(0, 189, W, 3);
+
+  // Stairs to left
+  for (let i=0;i<6;i++) {
+    ctx.fillStyle = i%2 ? C.stair1 : C.stair2;
+    ctx.fillRect(0, 192 - i*3, 90 - i*12, 3);
+  }
+
+  // Window right
+  ctx.fillStyle = C.frame;
+  ctx.fillRect(327, 27, 135, 138);
+  ctx.fillStyle = C.window_sky;
+  ctx.fillRect(333, 33, 123, 126);
+  ctx.fillStyle = C.frame;
+  ctx.fillRect(393, 33, 3, 126);
+  ctx.fillRect(333, 93, 123, 3);
+  // Houses outside
+  ctx.fillStyle = '#9a7a5a';
+  ctx.fillRect(336, 105, 30, 54);
+  ctx.fillRect(372, 96,  21, 63);
+  ctx.fillRect(423, 108, 30, 51);
+  ctx.fillStyle = '#4a3828';
+  for (let y=111;y<159;y+=6) {
+    ctx.fillRect(342, y, 3, 3);
+    ctx.fillRect(378, y, 3, 3);
+    ctx.fillRect(429, y, 3, 3);
+  }
+
+  // Door (center)
+  const dx = 192;
+  if (!state.f.doorOpen) {
+    ctx.fillStyle = C.door_dark;
+    ctx.fillRect(dx-3, 42, 102, 150);
+    ctx.fillStyle = C.door;
+    ctx.fillRect(dx, 45, 96, 144);
+    // panels
+    ctx.fillStyle = C.door_dark;
+    ctx.fillRect(dx+6,  54, 36, 48);
+    ctx.fillRect(dx+54, 54, 36, 48);
+    ctx.fillRect(dx+6,  114, 36, 66);
+    ctx.fillRect(dx+54, 114, 36, 66);
+    // Knob
+    ctx.fillStyle = C.doorknob;
+    ctx.fillRect(dx+81, 117, 5, 5);
+    // Number plate
+    ctx.fillStyle = C.doorknob;
+    ctx.fillRect(dx+42, 69, 15, 9);
+    ctx.fillStyle = C.door_dark;
+    ctx.font = 'bold 8px monospace';
+    ctx.fillText('4b', dx+45, 76);
+    // Sabine's note
+    ctx.fillStyle = C.wall1;
+    ctx.fillRect(dx+9, 72, 27, 21);
+    ctx.fillStyle = C.frame;
+    ctx.fillRect(dx+12, 76, 21, 2);
+    ctx.fillRect(dx+12, 81, 15, 2);
+    ctx.fillRect(dx+12, 86, 18, 2);
+  } else {
+    // Open door
+    ctx.fillStyle = C.door_dark;
+    ctx.fillRect(dx-3, 42, 102, 150);
+    ctx.fillStyle = '#1a0e05';
+    ctx.fillRect(dx+9, 48, 81, 138);
+  }
+
+  // Bell right of door
+  ctx.fillStyle = C.doorknob;
+  ctx.fillRect(294, 99, 15, 15);
+  ctx.fillStyle = C.door_dark;
+  ctx.fillRect(298, 103, 6, 6);
+
+  // Doormat
+  if (!state.f.keyFound) {
+    ctx.fillStyle = C.doormat;
+    ctx.fillRect(174, 183, 132, 15);
+    ctx.fillStyle = C.doormat_text;
+    for (let i=0;i<14;i++) ctx.fillRect(195 + i*6, 188, 3, 2);
+  } else {
+    // Mat flipped
+    ctx.fillStyle = C.doormat;
+    ctx.fillRect(174, 180, 132, 3);
+    ctx.fillRect(174, 192, 132, 6);
+    ctx.fillStyle = C.doormat_text;
+    ctx.fillRect(177, 183, 126, 9);
+  }
+
+  drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
+}
+
+// ---------- APARTMENT SCENE ----------
+function drawAptScene(t) {
+  const night = state.sunset;
+  const wallR = Math.round(242 - 80*night);
+  const wallG = Math.round(234 - 80*night);
+  const wallB = Math.round(220 - 100*night + 60*(1-night));
+  ctx.fillStyle = `rgb(${clamp(wallR,30,255)},${clamp(wallG,30,255)},${clamp(wallB,30,255)})`;
+  ctx.fillRect(0, 0, W, 168);
+
+  // Floor
+  ctx.fillStyle = C.floor1;
+  ctx.fillRect(0, 168, W, GAME_H-168);
+  ctx.fillStyle = C.floor2;
+  for (let x=0;x<W;x+=24) ctx.fillRect(x, 171, 1, GAME_H-171);
+  for (let x=12;x<W;x+=24) ctx.fillRect(x, 180, 1, GAME_H-180);
+
+  // Baseboard
+  ctx.fillStyle = C.frame;
+  ctx.fillRect(0, 165, W, 3);
+
+  // Light switch
+  ctx.fillStyle = C.wall_cold;
+  ctx.fillRect(5, 87, 15, 21);
+  ctx.fillStyle = state.f.lightOn ? C.ui_hover : C.wall2;
+  ctx.fillRect(9, 93, 6, 9);
+
+  // Window
+  ctx.fillStyle = C.frame;
+  ctx.fillRect(24, 12, 117, 135);
+  // Sky based on sunset
+  let sr, sg, sb;
+  if (night < 0.5) {
+    const k = night*2;
+    sr = Math.round(158 + 80*k); sg = Math.round(197 - 90*k); sb = Math.round(216 - 100*k);
+  } else if (night < 0.85) {
+    const k = (night-0.5)/0.35;
+    sr = Math.round(238 - 180*k); sg = Math.round(107 - 60*k); sb = Math.round(116 - 40*k);
+  } else {
+    sr = 26; sg = 42; sb = 74;
+  }
+  ctx.fillStyle = `rgb(${sr},${sg},${sb})`;
+  ctx.fillRect(30, 18, 105, 123);
+  // Sun during sunset
+  if (night > 0.2 && night < 0.9) {
+    const sunY = 45 + night * 75;
+    ctx.fillStyle = night < 0.7 ? C.sun : C.sun_glow;
+    for (let dy=-6; dy<=6; dy++)
+      for (let dx=-6; dx<=6; dx++)
+        if (dx*dx+dy*dy <= 36) ctx.fillRect(82+dx, Math.round(sunY)+dy, 1, 1);
+  }
+  // Fernsehturm silhouette
+  ctx.fillStyle = night > 0.7 ? '#0a0a1e' : '#2a2a3a';
+  ctx.fillRect(99, 60, 3, 81);
+  ctx.fillRect(94, 66, 13, 9);
+  ctx.fillRect(97, 75, 7, 30);
+  // Stars at night
+  if (night > 0.85) {
+    ctx.fillStyle = C.white;
+    ctx.fillRect(42, 30, 2, 2);
+    ctx.fillRect(60, 45, 2, 2);
+    ctx.fillRect(117, 39, 2, 2);
+    ctx.fillRect(126, 63, 2, 2);
+    ctx.fillRect(51, 75, 2, 2);
+  }
+  // Window cross
+  ctx.fillStyle = C.frame;
+  ctx.fillRect(81, 18, 3, 123);
+  ctx.fillRect(30, 75, 105, 3);
+
+  // Photo of Papa
+  ctx.fillStyle = C.photo_frame;
+  ctx.fillRect(150, 30, 30, 36);
+  ctx.fillStyle = C.photo;
+  ctx.fillRect(153, 33, 24, 30);
+  ctx.fillStyle = C.skin;
+  ctx.fillRect(162, 39, 6, 6);
+  ctx.fillStyle = C.polo;
+  ctx.fillRect(160, 45, 9, 12);
+
+  // Ball collection board
+  const bx = 195, by = 21;
+  ctx.fillStyle = C.board;
+  ctx.fillRect(bx, by, 141, 105);
+  ctx.fillStyle = C.board_dark;
+  ctx.fillRect(bx, by, 141, 4);
+  ctx.fillRect(bx, by, 4, 105);
+  ctx.fillRect(bx+137, by, 4, 105);
+  ctx.fillRect(bx, by+101, 141, 4);
+  // Slots: 6x3 = 18
+  for (let row=0;row<3;row++) {
+    for (let col=0;col<6;col++) {
+      const sx = bx + 12 + col*21;
+      const sy = by + 12 + row*30;
+      ctx.fillStyle = C.board_hole;
+      ctx.fillRect(sx, sy, 15, 15);
+      const idx = row*6 + col;
+      const filled = state.f.ballOnBoard ? true : (idx < 17);
+      if (filled) {
+        ctx.fillStyle = C.ball;
+        ctx.fillRect(sx+3, sy+3, 9, 9);
+        ctx.fillStyle = C.ball_shadow;
+        ctx.fillRect(sx+3, sy+11, 9, 1);
+      }
+    }
+  }
+  // Label
+  ctx.fillStyle = C.ui_fg;
+  ctx.font = 'bold 9px monospace';
+  ctx.fillText('ARIA · 18 HOLES', bx+21, by+93);
+
+  // Closet
+  ctx.fillStyle = C.frame;
+  ctx.fillRect(348, 63, 69, 99);
+  ctx.fillStyle = C.door;
+  ctx.fillRect(351, 66, 30, 93);
+  ctx.fillRect(384, 66, 30, 93);
+  ctx.fillStyle = C.doorknob;
+  ctx.fillRect(378, 108, 3, 5);
+  ctx.fillRect(385, 108, 3, 5);
+
+  // Monstera
+  ctx.fillStyle = C.plant_pot;
+  ctx.fillRect(420, 135, 30, 27);
+  ctx.fillStyle = C.plant1;
+  ctx.fillRect(426, 90,  21, 45);
+  ctx.fillRect(417, 96,  12, 33);
+  ctx.fillRect(447, 102, 12, 30);
+  ctx.fillStyle = C.plant2;
+  ctx.fillRect(429, 84, 15, 12);
+  ctx.fillRect(435, 102, 9, 9);
+  ctx.fillRect(423, 114, 6, 6);
+  ctx.fillRect(450, 108, 6, 6);
+
+  // Ceiling lamp
+  ctx.fillStyle = C.lamp_wire;
+  ctx.fillRect(237, 0, 2, 9);
+  ctx.fillStyle = state.f.lightOn ? C.lamp_shade : C.lamp_off;
+  ctx.fillRect(225, 9, 24, 15);
+  ctx.fillStyle = C.lamp_wire;
+  ctx.fillRect(225, 21, 24, 3);
+  if (state.f.lightOn) {
+    ctx.fillStyle = 'rgba(255, 224, 96, 0.25)';
+    ctx.fillRect(195, 162, 90, 48);
+  }
+
+  // Bed
+  const bedX = 336;
+  ctx.fillStyle = C.bed_frame;
+  ctx.fillRect(bedX, 144, 138, 60);
+  ctx.fillStyle = C.bed_sheet;
+  ctx.fillRect(bedX+3, 150, 132, 45);
+  ctx.fillStyle = C.bed_cover;
+  ctx.fillRect(bedX+3, 165, 132, 30);
+  ctx.fillStyle = C.bed_pillow;
+  ctx.fillRect(bedX+6, 150, 36, 18);
+  // Sleeping Aria on bed
+  if (state.aria.sleeping) {
+    ctx.fillStyle = C.skin;
+    ctx.fillRect(bedX+15, 153, 9, 9);
+    ctx.fillStyle = C.hair;
+    ctx.fillRect(bedX+13, 151, 12, 5);
+    ctx.fillStyle = C.bed_cover;
+    ctx.fillRect(bedX+24, 162, 72, 12);
+    const zT = state.t - state.f.sleepStarted;
+    const zy = 141 - (zT*0.4)%21;
+    ctx.fillStyle = C.frame;
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('z', bedX+33, zy);
+    ctx.fillText('Z', bedX+42, zy-9);
+  }
+
+  // Putting mat
+  ctx.fillStyle = C.mat_green;
+  ctx.fillRect(183, 180, 174, 18);
+  ctx.fillStyle = C.mat_trim;
+  ctx.fillRect(183, 180, 174, 2);
+  ctx.fillRect(183, 196, 174, 2);
+  // hole in mat
+  ctx.fillStyle = C.black;
+  ctx.fillRect(333, 186, 6, 6);
+
+  // Ball on mat
+  if (!state.f.ballOnBoard && !state.inv.find(i=>i.id==='ball')) {
+    ctx.fillStyle = C.ball;
+    ctx.fillRect(276, 183, 6, 6);
+    ctx.fillStyle = C.ball_shadow;
+    ctx.fillRect(276, 188, 6, 1);
+  }
+
+  if (!state.aria.sleeping) drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
+
+  // Darkness overlay at night (if lamp off)
+  if (night > 0.6 && !state.f.lightOn) {
+    const a = Math.min(0.6, (night-0.6)/0.4 * 0.6);
+    ctx.fillStyle = `rgba(10,14,30,${a})`;
+    ctx.fillRect(0, 0, W, GAME_H);
+  }
+}
+
+// ---------- ARIA SPRITE ----------
+// Drawn with more detail now that we have 1.5x the pixels.
+function drawAria(x, y, dir, t) {
+  if (state.aria.hidden) return;
+  const walking = state.aria.walking;
+  const frame = walking ? Math.floor(state.aria.walkFrame) % 4 : 0;
+  const bob = walking ? [0,-1,0,0][frame] : 0;
+  const legPhase = [0,1,2,1][frame];
+
+  const sx = dir < 0 ? -1 : 1;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sx, 1);
+
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(-8, 0, 15, 3);
+
+  const pj = state.aria.inPajamas;
+  const shirt = pj ? C.pajamas : C.polo;
+  const shirtShadow = pj ? C.pajamas_dark : C.polo_shadow;
+  const bottom = pj ? C.pajamas : C.skirt;
+
+  // Legs
+  ctx.fillStyle = C.skin;
+  if (legPhase === 0) {
+    ctx.fillRect(-4, -12, 3, 9);
+    ctx.fillRect(2,  -12, 3, 9);
+  } else if (legPhase === 1) {
+    ctx.fillRect(-6, -12, 3, 9);
+    ctx.fillRect(3,  -12, 3, 9);
+  } else {
+    ctx.fillRect(-3, -12, 3, 9);
+    ctx.fillRect(1,  -12, 3, 9);
+  }
+  // Shoes
+  ctx.fillStyle = C.shoes;
+  if (legPhase === 0) {
+    ctx.fillRect(-6, -3, 5, 3);
+    ctx.fillRect(1,  -3, 5, 3);
+  } else if (legPhase === 1) {
+    ctx.fillRect(-7, -3, 5, 3);
+    ctx.fillRect(3,  -3, 5, 3);
+  } else {
+    ctx.fillRect(-5, -3, 5, 3);
+    ctx.fillRect(1,  -3, 5, 3);
+  }
+
+  // Skirt / pajama shorts
+  ctx.fillStyle = bottom;
+  ctx.fillRect(-6, -17, 12, 6);
+  ctx.fillStyle = shirtShadow;
+  ctx.fillRect(-6, -12, 12, 1);
+
+  // Torso
+  ctx.fillStyle = shirt;
+  ctx.fillRect(-6, -27 + bob, 12, 12);
+  ctx.fillStyle = shirtShadow;
+  ctx.fillRect(-6, -17 + bob, 12, 2);
+  // Collar
+  if (!pj) {
+    ctx.fillStyle = shirtShadow;
+    ctx.fillRect(-2, -27+bob, 4, 2);
+  }
+
+  // Arms
+  const swing = state.aria.swinging > state.t;
+  if (swing) {
+    // Club swing pose: both arms forward+down
+    ctx.fillStyle = C.skin;
+    ctx.fillRect(3,  -24+bob, 15, 3);
+    ctx.fillRect(15, -21+bob, 3, 9);
+    // Club
+    ctx.fillStyle = C.club_grip;
+    ctx.fillRect(15, -21+bob, 3, 3);
+    ctx.fillStyle = C.club;
+    ctx.fillRect(18, -18+bob, 15, 2);
+    ctx.fillRect(30, -17+bob, 6, 4);
+  } else {
+    ctx.fillStyle = shirt;
+    const armSwing = walking ? [0,2,0,-2][frame] : 0;
+    ctx.fillRect(-8, -26+bob, 2, 8+armSwing);
+    ctx.fillRect(6,  -26+bob, 2, 8-armSwing);
+    ctx.fillStyle = C.skin;
+    ctx.fillRect(-8, -18+bob+armSwing, 2, 3);
+    ctx.fillRect(6,  -18+bob-armSwing, 2, 3);
+  }
+
+  // Neck
+  ctx.fillStyle = C.skin;
+  ctx.fillRect(-2, -29+bob, 4, 2);
+
+  // Head
+  ctx.fillStyle = C.skin;
+  ctx.fillRect(-5, -40+bob, 10, 11);
+  ctx.fillStyle = C.skin_dark;
+  ctx.fillRect(-5, -31+bob, 10, 2);
+  // Hair (top + sides)
+  ctx.fillStyle = C.hair;
+  ctx.fillRect(-6, -41+bob, 12, 4);
+  ctx.fillRect(-6, -39+bob, 2, 8);
+  ctx.fillRect(4,  -39+bob, 2, 5);
+  // Ponytail
+  ctx.fillRect(-8, -37+bob, 2, 10);
+  ctx.fillRect(-9, -34+bob, 1, 6);
+
+  // Eye
+  ctx.fillStyle = C.black;
+  ctx.fillRect(1, -35+bob, 2, 2);
+  // Eyebrow (new detail)
+  ctx.fillStyle = C.hair;
+  ctx.fillRect(1, -37+bob, 3, 1);
+  // Mouth
+  ctx.fillStyle = C.black;
+  ctx.fillRect(0, -32+bob, 3, 1);
+  // Cheek blush (new detail)
+  ctx.fillStyle = C.skin_dark;
+  ctx.fillRect(3, -33+bob, 1, 1);
+
+  ctx.restore();
+}
+
+// ---------- UI ----------
+function drawUI() {
+  // UI zone background
+  ctx.fillStyle = C.ui_bg2;
+  ctx.fillRect(0, UI_TOP, W, H-UI_TOP);
+  ctx.fillStyle = C.ui_border;
+  ctx.fillRect(0, UI_TOP, W, 2);
+  ctx.fillStyle = C.ui_bg;
+  ctx.fillRect(0, UI_TOP+2, W, H-UI_TOP-2);
+
+  // Command line
+  const cmd = buildCommandLine();
+  ctx.fillStyle = C.ui_fg;
+  ctx.font = 'bold 12px monospace';
+  ctx.fillText(cmd, 6, UI_TOP + 15);
+
+  // Verb buttons: 5 verbs
+  const verbW = 93;
+  const verbY = UI_TOP + 21;
+  const verbH = 21;
+  ctx.font = 'bold 14px monospace';
+  for (let i=0;i<VERBS.length;i++) {
+    const v = VERBS[i];
+    const x = 6 + i*verbW;
+    const isSelected = state.verb === v;
+    const isHovered = state.hover && state.hover.kind==='verb' && state.hover.ref === v;
+    ctx.fillStyle = isSelected ? C.ui_active : (isHovered ? C.ui_hover : C.ui_fg_dim);
+    ctx.fillRect(x, verbY, verbW-3, verbH);
+    ctx.fillStyle = isSelected ? C.white : C.ui_bg;
+    ctx.fillText(v, x+9, verbY+15);
+  }
+
+  // Inventory row
+  const invY = UI_TOP + 45;
+  ctx.fillStyle = C.ui_bg2;
+  ctx.fillRect(0, invY, W, H-invY);
+  ctx.fillStyle = C.ui_fg_dim;
+  ctx.font = 'bold 11px monospace';
+  ctx.fillText('INVENTAR:', 6, invY+12);
+  const invStartX = 90;
+  for (let i=0;i<state.inv.length;i++) {
+    const item = state.inv[i];
+    const x = invStartX + i*108;
+    const y = invY + 1;
+    const isSelected = state.activeItem === item.id;
+    const isHovered = state.hover && state.hover.kind==='inv' && state.hover.ref === item.id;
+    ctx.fillStyle = isSelected ? C.ui_active : (isHovered ? C.ui_hover : C.ui_fg_dim);
+    ctx.fillRect(x, y, 105, 13);
+    ctx.fillStyle = isSelected ? C.white : C.ui_bg;
+    ctx.fillText(item.name, x+5, y+10);
+  }
+}
+
+function buildCommandLine() {
+  const v = state.verb;
+  if (state.activeItem) {
+    const item = state.inv.find(i=>i.id===state.activeItem);
+    const target = state.hover && state.hover.kind==='hotspot' ? state.hover.ref.name : '...';
+    return `Benutze ${item?item.name:'?'} mit ${target}`;
+  }
+  if (state.hover && state.hover.kind==='hotspot') {
+    return `${v} ${state.hover.ref.name}`;
+  }
+  return v;
+}
+
+// ---------- TITLE / END ----------
+function drawTitle(t) {
+  ctx.fillStyle = '#0a1a10';
+  ctx.fillRect(0, 0, W, H);
+  // Big sun behind
+  ctx.fillStyle = '#1b4332';
+  for (let i=0;i<120;i++) {
+    const r = 90 + i;
+    ctx.fillRect(W/2 - r/2, H/2 - 30, r, 1);
+  }
+  // Decorative golf ball (bigger, with more dimples)
+  ctx.fillStyle = C.ball;
+  const bx = W/2, by = 105;
+  const R = 18;
+  for (let dy=-R; dy<=R; dy++)
+    for (let dx=-R; dx<=R; dx++)
+      if (dx*dx+dy*dy <= R*R - 30) ctx.fillRect(bx+dx, by+dy, 1, 1);
+  ctx.fillStyle = C.ball_shadow;
+  for (let dy=-R; dy<=R; dy++)
+    for (let dx=-R; dx<=R; dx++) {
+      const d = dx*dx + (dy+9)*(dy+9);
+      if (d > 120 && d <= 240 && dx*dx+dy*dy <= R*R) ctx.fillRect(bx+dx, by+dy, 1, 1);
+    }
+  // Dimples
+  ctx.fillStyle = C.black;
+  const dimples = [[-8,-7],[3,-3],[-4,5],[6,6],[-9,2],[0,9],[-2,-10],[9,-1],[-11,-2],[2,-8]];
+  for (const [ddx,ddy] of dimples) ctx.fillRect(bx+ddx, by+ddy, 1, 1);
+
+  // Blinking prompt
+  state.f.titleBlink = (state.f.titleBlink + 1) % 60;
+  if (state.f.titleBlink < 40) {
+    ctx.fillStyle = C.ui_hover;
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('Klicke, um zu starten', W/2 - 82, 255);
+  }
+  // Chapter
+  ctx.fillStyle = C.ui_fg_dim;
+  ctx.font = 'italic 12px Georgia, serif';
+  ctx.fillText('Kapitel 1', W/2 - 30, 288);
+}
+
+function drawEnd(t) {
+  ctx.fillStyle = C.black;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = C.ui_border;
+  ctx.font = 'bold 30px Georgia, serif';
+  ctx.fillText('ENDE', W/2 - 36, H/2 - 6);
+  ctx.fillStyle = C.ui_fg;
+  ctx.font = 'italic 14px Georgia, serif';
+  ctx.fillText('Gute Nacht, Aria.', W/2 - 69, H/2 + 24);
+  ctx.fillStyle = C.ui_fg_dim;
+  ctx.font = '11px monospace';
+  ctx.fillText('Danke fürs Spielen.', W/2 - 69, H-21);
+}
+
+// ---------- SPEECH BUBBLE ----------
+function drawSpeech() {
+  if (!state.speech) return;
+  if (performance.now() > state.speech.until) {
+    state.speech = null;
+    return;
+  }
+  const text = state.speech.text;
+  ctx.font = 'bold 12px monospace';
+  const maxCharsPerLine = 40;
+  const lines = [];
+  let cur = '';
+  for (const word of text.split(' ')) {
+    if ((cur + ' ' + word).trim().length > maxCharsPerLine) {
+      lines.push(cur.trim()); cur = word;
+    } else cur = (cur + ' ' + word).trim();
+  }
+  if (cur) lines.push(cur);
+  const lineH = 15;
+  const bw = Math.min(W-15, Math.max(90, Math.max(...lines.map(l=>l.length)) * 8 + 15));
+  const bh = lines.length * lineH + 9;
+  let bx = state.aria.x - bw/2;
+  bx = clamp(bx, 6, W - bw - 6);
+  let by = state.aria.y - 54 - bh;
+  if (by < 3) by = 3;
+  // Bubble
+  ctx.fillStyle = C.speech_border;
+  ctx.fillRect(bx-2, by-2, bw+3, bh+3);
+  ctx.fillStyle = C.speech_bg;
+  ctx.fillRect(bx, by, bw, bh);
+  // Tail
+  const tailX = clamp(state.aria.x, bx+6, bx+bw-9);
+  ctx.fillStyle = C.speech_border;
+  ctx.fillRect(tailX-2, by+bh, 6, 3);
+  ctx.fillStyle = C.speech_bg;
+  ctx.fillRect(tailX, by+bh, 3, 2);
+  // Text
+  ctx.fillStyle = C.speech_text;
+  for (let i=0;i<lines.length;i++) {
+    ctx.fillText(lines[i], bx+8, by + 12 + i*lineH);
+  }
+}
+
+// ---------- WALK + TICK ----------
+function updateWalk() {
+  const a = state.aria;
+  if (a.sleeping || a.hidden) { a.walking = false; return; }
+  const dx = a.tx - a.x;
+  const dy = a.ty - a.y;
+  const d = Math.sqrt(dx*dx + dy*dy);
+  if (d < 1.8) {
+    a.x = a.tx; a.y = a.ty;
+    a.walking = false;
+    if (pendingAction) {
+      const act = pendingAction;
+      pendingAction = null;
+      if (act.hotspot) {
+        const cx = act.hotspot.rect[0] + act.hotspot.rect[2]/2;
+        a.dir = cx < a.x ? -1 : 1;
+        verbOn(act.hotspot);
+      }
+    }
+    return;
+  }
+  const speed = 2.1;
+  a.walking = true;
+  a.walkFrame += 0.25;
+  a.dir = dx < 0 ? -1 : 1;
+  a.x += (dx/d) * speed;
+  a.y += (dy/d) * speed;
+}
+
+function updateFade() {
+  const diff = state.fadeTarget - state.fade;
+  if (Math.abs(diff) < 0.02) {
+    if (state.fade !== state.fadeTarget) {
+      state.fade = state.fadeTarget;
+      if (state.fadeCb) {
+        const cb = state.fadeCb;
+        state.fadeCb = null;
+        cb();
+      }
+    }
+    return;
+  }
+  state.fade += diff * 0.1;
+}
+
+function updateApartment() {
+  if (state.scene !== 'apartment') return;
+  if (state.f.ballOnBoard) {
+    state.sunset = Math.min(1, state.sunset + 0.0012);
+  }
+}
+
+function updateBall() {
+  if (_ball.flying) {
+    if (state.t - _ball.startT > 24) {
+      _ball.flying = false;
+      _ball.x = 393; _ball.y = 168;
+    }
+  }
+}
+
+// ---------- INPUT ----------
+let pendingAction = null;
+
+function canvasPos(ev) {
+  const rect = cvs.getBoundingClientRect();
+  const sx = W / rect.width;
+  const sy = H / rect.height;
+  return {
+    x: (ev.clientX - rect.left) * sx,
+    y: (ev.clientY - rect.top) * sy
+  };
+}
+
+function hitVerb(x, y) {
+  const verbY0 = UI_TOP + 21, verbY1 = UI_TOP + 42;
+  if (y < verbY0 || y >= verbY1) return null;
+  const verbW = 93;
+  const i = Math.floor((x-6) / verbW);
+  if (i < 0 || i >= VERBS.length) return null;
+  if (x < 6 + i*verbW || x > 6 + i*verbW + verbW - 3) return null;
+  return VERBS[i];
+}
+function hitInv(x, y) {
+  const invY = UI_TOP + 45;
+  if (y < invY + 1 || y >= invY + 14) return null;
+  const invStartX = 90;
+  for (let i=0;i<state.inv.length;i++) {
+    const ix = invStartX + i*108;
+    if (x >= ix && x < ix + 105) return state.inv[i].id;
+  }
+  return null;
+}
+function hitHotspot(x, y) {
+  if (y >= GAME_H) return null;
+  const hs = hotspotsForScene();
+  for (const h of hs) {
+    const [rx, ry, rw, rh] = h.rect;
+    if (x >= rx && x < rx+rw && y >= ry && y < ry+rh) return h;
+  }
+  return null;
+}
+
+cvs.addEventListener('mousemove', (ev) => {
+  const p = canvasPos(ev);
+  const v = hitVerb(p.x, p.y);
+  if (v) { state.hover = {kind:'verb', ref:v}; return; }
+  const inv = hitInv(p.x, p.y);
+  if (inv) {
+    const item = state.inv.find(i=>i.id===inv);
+    state.hover = {kind:'inv', ref:inv, name:item?item.name:''};
+    return;
+  }
+  const h = hitHotspot(p.x, p.y);
+  if (h) { state.hover = {kind:'hotspot', ref:h}; return; }
+  state.hover = null;
+});
+
+cvs.addEventListener('contextmenu', (ev) => {
+  ev.preventDefault();
+  const p = canvasPos(ev);
+  const h = hitHotspot(p.x, p.y);
+  if (h) {
+    state.verb = 'Anschauen';
+    state.activeItem = null;
+    walkToAndRun(h);
+  }
+});
+
+cvs.addEventListener('click', (ev) => {
+  const p = canvasPos(ev);
+
+  if (state.scene === 'title') {
+    state.scene = 'golf';
+    state.phase = 'enter';
+    state.aria.x = 30; state.aria.y = 186; state.aria.tx = 90; state.aria.ty = 186; state.aria.dir = 1;
+    say('Loch 18. Letzter Schlag für heute.', 2400);
+    return;
+  }
+  if (state.scene === 'end') {
+    resetGame();
+    return;
+  }
+
+  const v = hitVerb(p.x, p.y);
+  if (v) {
+    state.verb = v;
+    state.activeItem = null;
+    return;
+  }
+  const inv = hitInv(p.x, p.y);
+  if (inv) {
+    if (state.activeItem === inv) {
+      state.activeItem = null;
+    } else {
+      state.activeItem = inv;
+      state.verb = 'Benutzen';
+    }
+    return;
+  }
+
+  const h = hitHotspot(p.x, p.y);
+  if (h) {
+    walkToAndRun(h);
+    return;
+  }
+
+  // Walk to clicked point (within game area)
+  if (p.y < GAME_H && p.y > 135) {
+    state.aria.tx = clamp(p.x, 15, W-15);
+    state.aria.ty = clamp(p.y, 177, GAME_H-9);
+    pendingAction = null;
+  }
+});
+
+function walkToAndRun(hotspot) {
+  const ax = hotspot.approachX !== undefined ? hotspot.approachX : (hotspot.rect[0]+hotspot.rect[2]/2);
+  const ay = hotspot.approachY !== undefined ? hotspot.approachY : 186;
+  state.aria.tx = clamp(ax, 15, W-15);
+  state.aria.ty = clamp(ay, 177, GAME_H-9);
+  pendingAction = { hotspot };
+}
+
+// Swing override: ball flies when club is used on ball
+const _origSwing = swingAndChipIn;
+swingAndChipIn = function() {
+  _origSwing();
+  _ball.flying = true;
+  _ball.startT = state.t + 12;
+};
+
+function resetGame() {
+  state.scene = 'title';
+  state.phase = 'enter';
+  state.verb = DEFAULT_VERB;
+  state.activeItem = null;
+  state.aria = { x: 240, y: 177, tx: 240, ty: 177, dir: 1, walkFrame: 0, swinging: 0, inPajamas:false, sleeping:false, hidden:false };
+  state.inv = [];
+  state.speech = null;
+  state.fade = 0; state.fadeTarget = 0; state.fadeCb = null;
+  state.sunset = 0;
+  state.f = { clubTaken:false, ballInHole:false, brunoBark:0, titleBlink:0, keyFound:false, doorOpen:false, ballOnBoard:false, lightOn:false, sleepStarted:0 };
+  _ball = { x: 213, y: 183, flying: false, startT: 0 };
+  pendingAction = null;
+}
+
+// ---------- MAIN LOOP ----------
+function render() {
+  state.t++;
+
+  updateWalk();
+  updateApartment();
+  updateFade();
+  updateBall();
+
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+
+  if (state.scene === 'title') {
+    drawTitle(state.t);
+  } else if (state.scene === 'golf') {
+    drawGolfScene(state.t);
+    drawUI();
+  } else if (state.scene === 'door') {
+    drawDoorScene(state.t);
+    drawUI();
+  } else if (state.scene === 'apartment') {
+    drawAptScene(state.t);
+    drawUI();
+  } else if (state.scene === 'end') {
+    drawEnd(state.t);
+  }
+
+  if (state.scene !== 'title' && state.scene !== 'end') {
+    drawSpeech();
+  }
+
+  if (state.fade > 0.01) {
+    ctx.fillStyle = `rgba(0,0,0,${state.fade})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  requestAnimationFrame(render);
+}
+
+requestAnimationFrame(render);
+
+} catch (e) {
+  showErr('[init] ' + (e && e.message) + '\n' + (e && e.stack));
+}
+</script>
+</body>
+</html>
