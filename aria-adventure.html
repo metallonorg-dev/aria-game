@@ -110,6 +110,7 @@ const ASSET_FILES = [
   'scr_title', 'scr_end',
   'spr_aria_idle_r', 'spr_aria_swing', 'spr_aria_sleep',
   'spr_bruno_idle',
+  'spr_bag',
 ];
 const IMG = {};
 let assetsLoaded = 0;
@@ -211,18 +212,18 @@ function fadeTo(target, cb) {
 // Each hotspot: { id, name, rect:[x,y,w,h], approachX, approachY?, hidden? }
 
 function hotspotsGolf() {
-  // Rects reflect positions in the painted bg_golf.png (post-fit-crop).
+  // Rects reflect the 480x210 painted bg_golf + overlaid bag/ball sprites.
   const hs = [
-    { id:'bag',   name:'Golftasche', rect:[20,130,85,80],   approachX:120, approachY:210, hidden: state.f.clubTaken },
-    { id:'bruno', name:'Bruno',      rect:[220,195,60,35],  approachX:250, approachY:210 },
-    { id:'ball',  name:'Golfball',   rect:[100,200,25,15],  approachX:130, approachY:210, hidden: state.f.ballInHole },
-    { id:'flag',  name:'Fahne',      rect:[385,70,35,80],   approachX:380, approachY:210 },
-    { id:'sign',  name:'Schild',     rect:[200,120,135,85], approachX:265, approachY:210 },
-    { id:'cart',  name:'Golfcart',   rect:[90,130,135,80],  approachX:155, approachY:210 },
-    { id:'tree_l',name:'Eiche',      rect:[0,0,180,180],    approachX:70,  approachY:210 },
-    { id:'tree_r',name:'Birke',      rect:[420,0,60,210],   approachX:440, approachY:210 },
-    { id:'distant',name:'Baumreihe in der Ferne', rect:[150,90,230,40], approachX:240, approachY:210 },
-    { id:'sky',   name:'Himmel',     rect:[150,0,230,90],   approachX:240, approachY:210 },
+    { id:'bag',   name:'Golftasche', rect:[115,140,60,70],  approachX:160, approachY:210, hidden: state.f.clubTaken },
+    { id:'bruno', name:'Bruno',      rect:[130,185,60,30],  approachX:160, approachY:210 },
+    { id:'ball',  name:'Golfball',   rect:[297,198,18,15],  approachX:300, approachY:210, hidden: state.f.ballInHole },
+    { id:'flag',  name:'Fahne',      rect:[370,130,40,60],  approachX:360, approachY:210 },
+    { id:'sign',  name:'Schild',     rect:[0,135,120,75],   approachX:115, approachY:210 },
+    { id:'cart',  name:'Golfcart',   rect:[170,140,130,70], approachX:220, approachY:210 },
+    { id:'tree_l',name:'Eiche',      rect:[0,0,90,135],     approachX:40,  approachY:210 },
+    { id:'tree_r',name:'Birke',      rect:[400,0,80,210],   approachX:430, approachY:210 },
+    { id:'distant',name:'Baumreihe in der Ferne', rect:[90,80,310,55], approachX:240, approachY:210 },
+    { id:'sky',   name:'Himmel',     rect:[90,0,310,80],    approachX:240, approachY:210 },
   ];
   return hs.filter(h => !h.hidden);
 }
@@ -554,61 +555,64 @@ function drawSun(x, y, r) {
 }
 
 // ---------- GOLF SCENE ----------
-// Fairway grass colour (sampled from the painted bg_golf) — used to erase
-// the painted bag + ball when state changes (clubTaken / ballInHole).
-const GRASS = '#8b9c41';
+// Draws a round pixel-art golf ball centered at (bx, by). Radius 3 = 6-px ball.
+function drawRoundBall(bx, by, r) {
+  r = r || 3;
+  for (let dy=-r; dy<=r; dy++) {
+    for (let dx=-r; dx<=r; dx++) {
+      if (dx*dx + dy*dy <= r*r) {
+        // last row of circle is slightly darker as a tiny shadow
+        ctx.fillStyle = (dy === r) ? C.ball_shadow : C.ball;
+        ctx.fillRect(bx+dx, by+dy, 1, 1);
+      }
+    }
+  }
+}
 
 function drawGolfScene(t) {
   if (IMG.bg_golf) {
+    // bg is 480x210 now — exactly the visible scene area.
     ctx.drawImage(IMG.bg_golf, 0, 0);
   } else {
     ctx.fillStyle = C.grass2; ctx.fillRect(0, 0, W, GAME_H);
   }
 
-  // Erase painted bag once taken (only top portion is visible)
-  if (state.f.clubTaken) {
-    ctx.fillStyle = GRASS;
-    ctx.fillRect(15, 130, 90, 80);
+  // Golf bag: sprite drawn between sign (left-corner) and cart (center).
+  if (!state.f.clubTaken && IMG.spr_bag) {
+    const sw = Math.round(IMG.spr_bag.width * SPRITE_SCALE);
+    const sh = Math.round(IMG.spr_bag.height * SPRITE_SCALE);
+    ctx.drawImage(IMG.spr_bag, 120, GAME_H - sh, sw, sh);
   }
 
-  // Painted ball is below the UI fold (y~270), so we always draw a
-  // procedural ball at a visible position while it's on the fairway.
+  // Ball on fairway: round procedural ball, right of the sign.
   if (!state.f.ballInHole && !_ball.flying) {
-    const bx = 115, by = 208;
-    ctx.fillStyle = C.ball_shadow;
-    ctx.fillRect(bx-3, by+2, 6, 2);
-    ctx.fillStyle = C.ball;
-    ctx.fillRect(bx-3, by-3, 6, 6);
+    drawRoundBall(305, 205, 3);
   }
 
-  // Flying ball (procedural arc toward distant flag)
+  // Flying ball toward the distant flag
   if (_ball.flying) {
     const ball = computeBallPos();
-    ctx.fillStyle = C.ball_shadow;
-    ctx.fillRect(ball.x-3, ball.y+2, 6, 2);
-    ctx.fillStyle = C.ball;
-    ctx.fillRect(ball.x-3, ball.y-3, 6, 6);
+    drawRoundBall(ball.x, ball.y, 3);
   }
 
   // Tiny ball by the distant flag after chip-in
   if (state.f.ballInHole) {
-    ctx.fillStyle = C.ball;
-    ctx.fillRect(402, 138, 2, 2);
+    drawRoundBall(402, 138, 1);
   }
 
-  drawBruno(250, 212, t);
+  drawBruno(160, 210, t);
   drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
 }
 
-let _ball = { x: 115, y: 208, flying: false, startT: 0 };
+let _ball = { x: 305, y: 205, flying: false, startT: 0 };
 function computeBallPos() {
   if (!_ball.flying) return { x: _ball.x, y: _ball.y };
   const u = (state.t - _ball.startT) / 28;
   if (u < 0) return { x: _ball.x, y: _ball.y };
   if (u >= 1) return { x: 402, y: 138 };
-  const sx = 115, sy = 208, ex = 402, ey = 138;
+  const sx = 305, sy = 205, ex = 402, ey = 138;
   const x = sx + (ex-sx)*u;
-  const arc = -55 * Math.sin(u * Math.PI);
+  const arc = -40 * Math.sin(u * Math.PI);
   const y = sy + (ey-sy)*u + arc;
   return { x: Math.round(x), y: Math.round(y) };
 }
@@ -1100,7 +1104,7 @@ function resetGame() {
   state.fade = 0; state.fadeTarget = 0; state.fadeCb = null;
   state.sunset = 0;
   state.f = { clubTaken:false, ballInHole:false, brunoBark:0, titleBlink:0, keyFound:false, doorOpen:false, ballOnBoard:false, lightOn:false, sleepStarted:0 };
-  _ball = { x: 115, y: 208, flying: false, startT: 0 };
+  _ball = { x: 305, y: 205, flying: false, startT: 0 };
   pendingAction = null;
 }
 
