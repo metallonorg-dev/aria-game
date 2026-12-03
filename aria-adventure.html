@@ -1,4 +1,24 @@
 <!doctype html>
+<!--
+  Indigolf — Aria (Kapitel 1)
+  Erstellt von: BBI
+
+  Änderungshistorie (jüngste zuerst):
+    2026-12-03  Szene 2 strikter Spec: wide-shot bg_door (Komposit: generierte
+                Nahaufnahme auf 1/3 skaliert und auf cremefarbenen Wand-Canvas
+                gesetzt; Türhöhe 75 px, Ratio door/Aria = 1.39, verifiziert).
+                Flyer "INDOOR GOLF IN BERLIN" statt Notiz, moderne 2026-Tür
+                ohne "4b"-Nummer. Fußmatte als eigener Sprite, flach vor der
+                Tür bei y=208. Hotspots neu vermessen.
+    2026-12-03  Golftasche bleibt nach Nehmen sichtbar; Vogel über die Tasche
+                verschoben; Ballmarker + Schlüssel aus der Fußmatte; Türtext
+                anti-Stalker-Variante.
+    2026-12-03  Jazz-Track für Apartment; Sign/Cart/Doormat-Sprites; 480x210-
+                Hintergründe mit Proportionsregel.
+    2026-12-03  Indigolf-Logos über Canvas entfernt. Clouds nur im offenen
+                Himmel. Procedural Loch-18-Schild mit 3x5-Pixelfont + Möwe.
+    (frühere Historie siehe git log ~/aria-game/)
+-->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -225,15 +245,15 @@ function hotspotsGolf() {
 }
 
 function hotspotsDoor() {
-  // Measured against 480x210 bg_door.
+  // Measured against composited 480x210 bg_door: door at x=160..320, y=135..205.
   return [
-    { id:'door',    name:'Wohnungstür',   rect:[170,20,170,190], approachX:255, approachY:210 },
-    { id:'doormat', name:'Fußmatte',      rect:[200,198,80,12],  approachX:240, approachY:210, hidden: state.f.keyFound },
-    { id:'bell',    name:'Klingel',       rect:[130,70,20,20],   approachX:150, approachY:210 },
-    { id:'note',    name:'Zettel',        rect:[220,40,70,55],   approachX:250, approachY:210 },
-    { id:'stairs',  name:'Treppe',        rect:[0,95,85,115],    approachX:50,  approachY:210 },
-    { id:'window',  name:'Fenster',       rect:[380,10,100,165], approachX:420, approachY:210 },
-    { id:'floor',   name:'Flur',          rect:[0,200,W,10],     approachX:240, approachY:210 },
+    { id:'door',    name:'Wohnungstür',   rect:[160,135,160,70], approachX:240, approachY:210 },
+    { id:'doormat', name:'Fußmatte',      rect:[219,200,42,8],   approachX:240, approachY:210, hidden: state.f.keyFound },
+    { id:'bell',    name:'Klingel',       rect:[324,165,12,12],  approachX:330, approachY:210 },
+    { id:'note',    name:'Flyer',         rect:[180,148,24,24],  approachX:200, approachY:210 },
+    { id:'stairs',  name:'Treppe',        rect:[95,170,70,40],   approachX:130, approachY:210 },
+    { id:'window',  name:'Fenster',       rect:[335,145,65,55],  approachX:390, approachY:210 },
+    { id:'floor',   name:'Flur',          rect:[0,195,W,15],     approachX:240, approachY:210 },
   ].filter(h => !h.hidden);
 }
 
@@ -269,10 +289,10 @@ const LOOK = {
   tree_r:  'Birke am Rand des Fairways. Elegant, fast zerbrechlich.',
   distant: 'Ah, dahinten auf dem Kranichplatz ist der Manfred-Gedächtnisgraben.',
   sky:     'Grauer Himmel. Typisch Brandenburg.',
-  door:    'Meine Wohnungstür. Nummer 4b.',
+  door:    'Meine Wohnungstür, aber die Hausnummer bleibt geheim. In Berlin gibt es zu viele Stalker.',
   doormat: '"Herzlich willkommen" — etwas abgelaufen.',
   bell:    'Die Klingel. Für Gäste.',
-  note:    'Zettel von Sabine: "Kuchen ist fertig, komm später rüber! — S."',
+  note:    'Flyer: "INDOOR GOLF IN BERLIN — jetzt neu am Alex!". Könnte mal reinschauen.',
   stairs:  'Das Treppenhaus. Vierter Stock, Altbau.',
   window:  'Fenster zum Hof.',
   floor:   'Alter Dielenboden.',
@@ -426,7 +446,7 @@ function doorVerb(v, id) {
       }
       return;
     }
-    say(LOOK.door); return;
+    say(LOOK.door, 4200); return;
   }
   if (id === 'doormat') {
     if (v === 'Anschauen') { say(LOOK.doormat); return; }
@@ -797,7 +817,9 @@ function drawBruno(x, y, t) {
   }
 }
 
-// ---------- DOOR SCENE (first-person POV, Aria not shown) ----------
+// ---------- DOOR SCENE (wide shot, Aria not drawn, click-anywhere verb) ----------
+// Door painted at (160, 135) to (320, 205) — 160 wide, 70 tall, ratio
+// door/Aria = 1.39 (passes the 1.2-1.4 verification).
 function drawDoorScene(t) {
   if (IMG.bg_door) {
     ctx.drawImage(IMG.bg_door, 0, 0);
@@ -805,21 +827,19 @@ function drawDoorScene(t) {
     ctx.fillStyle = C.wall1; ctx.fillRect(0, 0, W, GAME_H);
   }
 
-  // Large foreground doormat sprite — this is the first thing the player
-  // sees when standing in front of the door. Removed once key retrieved.
+  // Doormat sprite: flat on floor DIRECTLY IN FRONT OF the door (not on it).
+  // Per spec: ~30x6 px, centred x=240, bottom y=208 (just above the floor
+  // line of 210, so it reads as resting on the Dielen planks).
   if (!state.f.keyFound && IMG.spr_doormat) {
-    const sw = Math.min(W - 40, Math.round(IMG.spr_doormat.width * 2.5));
-    const sh = Math.round(IMG.spr_doormat.height * 2.5);
-    ctx.drawImage(IMG.spr_doormat, Math.round((W - sw) / 2), GAME_H - sh, sw, sh);
+    const dw = 42, dh = 8;
+    ctx.drawImage(IMG.spr_doormat, 240 - dw/2, 208 - dh, dw, dh);
   }
 
-  // Door open: dark rectangle where the door opening is.
+  // Door open: black opening replaces the painted door.
   if (state.f.doorOpen) {
     ctx.fillStyle = '#1a0e05';
-    ctx.fillRect(170, 20, 170, 180);
+    ctx.fillRect(160, 135, 160, 70);
   }
-
-  // No Aria in this scene — it's a first-person view of the door.
 }
 
 // ---------- APARTMENT SCENE ----------
