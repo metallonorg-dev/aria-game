@@ -242,17 +242,16 @@ function hotspotsDoor() {
 
 function hotspotsApt() {
   return [
-    { id:'switch',   name:'Lichtschalter', rect:[5,87,15,21],    approachX:36,  approachY:186 },
-    { id:'window',   name:'Fenster',       rect:[27,15,111,129], approachX:81,  approachY:183 },
-    { id:'photo',    name:'Foto von Papa', rect:[150,30,30,36],  approachX:168, approachY:183 },
-    { id:'board',    name:'Sammelboard',   rect:[195,21,141,105],approachX:267, approachY:183 },
-    { id:'plant',    name:'Monstera',      rect:[417,81,48,81],  approachX:414, approachY:183 },
-    { id:'closet',   name:'Kleiderschrank',rect:[348,63,69,99],  approachX:351, approachY:186 },
-    { id:'bed',      name:'Bett',          rect:[336,144,138,60],approachX:390, approachY:192 },
-    { id:'lamp',     name:'Lampe',         rect:[225,6,24,27],   approachX:237, approachY:183 },
-    { id:'mat',      name:'Putting-Matte', rect:[183,180,174,18],approachX:315, approachY:192 },
-    { id:'ballMat',  name:'Golfball',      rect:[276,183,12,9],  approachX:276, approachY:192,
-      hidden: !state.f.ballOnBoard },
+    { id:'switch',   name:'Lichtschalter', rect:[5,87,15,21],    approachX:36,  approachY:210 },
+    { id:'window',   name:'Fenster',       rect:[0,15,120,140],  approachX:60,  approachY:210 },
+    { id:'poster',   name:'Poster',        rect:[20,10,120,100], approachX:90,  approachY:210 },
+    { id:'board',    name:'Sammelboard',   rect:[150,0,170,140], approachX:220, approachY:210 },
+    { id:'plant',    name:'Monstera',      rect:[400,80,80,130], approachX:410, approachY:210 },
+    { id:'closet',   name:'Kleiderschrank',rect:[320,20,90,120], approachX:340, approachY:210 },
+    { id:'bed',      name:'Bett',          rect:[240,150,220,60],approachX:330, approachY:210 },
+    { id:'mat',      name:'Putting-Matte', rect:[10,175,160,30], approachX:80,  approachY:210 },
+    { id:'ballMat',  name:'Golfball',      rect:[90,180,14,10],  approachX:100, approachY:210,
+      hidden: state.f.ballOnBoard || state.inv.find(i=>i.id==='ball') !== undefined },
   ].filter(h => !h.hidden);
 }
 
@@ -283,6 +282,7 @@ const LOOK = {
   floor:   'Alter Dielenboden.',
   switch:  'Lichtschalter. Standard, nix Besonderes.',
   photo:   'Papa auf dem Platz, 1996. Ohne ihn wäre ich keine Golferin. Danke, Papa.',
+  poster:  'Irre Type, dieses Jan und Pat, zocken wahrscheinlich bei dem Wetter nur GTA6.',
   board:   'Mein Ball-Sammelboard. 17 Löcher, ein Platz noch frei.',
   plant:   'Monstera. Lebt noch — kleines Wunder.',
   closet:  'Mein Kleiderschrank. Alles ordentlich. Meistens.',
@@ -509,6 +509,7 @@ function aptVerb(v, id) {
     return;
   }
   if (id === 'photo') { say(LOOK.photo, 3200); return; }
+  if (id === 'poster'){ say(LOOK.poster, 3600); return; }
   if (id === 'plant') {
     if (v === 'Benutzen') { say('Nein, gegossen hab ich sie gestern.', 1800); return; }
     say(LOOK.plant); return;
@@ -963,6 +964,109 @@ function updateBall() {
   }
 }
 
+// ---------- MUSIC (Web Audio, procedural chiptune) ----------
+// 4-bar loop in A minor over Am-F-C-G, 118 BPM. Square-wave lead, triangle
+// bass, kick + hat drums. Scheduled via AudioContext currentTime (no
+// setInterval — that was suspected cause of the old Firefox bug per memory).
+// Started on the first click (browsers block autoplay); M key toggles.
+let audioCtx = null, musicStarted = false, nextNoteTime = 0, currentStep = 0;
+const BPM = 118;
+const SEC_PER_16TH = 60 / BPM / 4;
+const LOOP_STEPS = 64; // 4 bars x 16 sixteenths
+
+// Hz tables — null = rest
+const BASS = [
+  // Am (A2=110)                              . . . .   . . . .   . . . .   . . . .
+  110, 0, 0, 0,  110, 0, 0, 0,  110, 0, 0, 0,  110, 0, 165, 0,
+  // F  (F2≈87.31)
+  87.31, 0, 0, 0,  87.31, 0, 0, 0,  87.31, 0, 0, 0,  87.31, 0, 130.81, 0,
+  // C  (C3≈130.81)
+  130.81, 0, 0, 0,  130.81, 0, 0, 0,  130.81, 0, 0, 0,  130.81, 0, 98, 0,
+  // G  (G2=98)
+  98, 0, 0, 0,  98, 0, 0, 0,  98, 0, 0, 0,  98, 0, 110, 0,
+];
+const LEAD = [
+  // Am: catchy arpeggio A C E
+  440, 0, 523, 0,  659, 0, 0, 659,  587, 0, 523, 0,  440, 0, 0, 0,
+  // F: lift A C F
+  440, 0, 523, 0,  698, 0, 0, 698,  587, 0, 523, 0,  440, 0, 0, 0,
+  // C: shine C E G
+  523, 0, 659, 0,  784, 0, 0, 784,  659, 0, 587, 0,  523, 0, 0, 0,
+  // G: tail back home
+  494, 0, 587, 0,  698, 0, 0, 587,  494, 0, 440, 0,  392, 0, 0, 0,
+];
+const KICK  = [1,0,0,0, 1,0,0,1, 1,0,0,0, 0,0,1,0,  1,0,0,0, 1,0,0,1, 1,0,0,0, 0,0,1,0,
+               1,0,0,0, 1,0,0,1, 1,0,0,0, 0,0,1,0,  1,0,0,0, 1,0,0,1, 1,0,0,0, 0,0,1,0];
+const HAT   = [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0,  0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0,
+               0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0,  0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0];
+const SNARE = [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0,  0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0,
+               0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0,  0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0];
+
+function playTone(freq, startTime, duration, type, gain) {
+  const osc = audioCtx.createOscillator();
+  osc.type = type;
+  osc.frequency.value = freq;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0, startTime);
+  g.gain.linearRampToValueAtTime(gain, startTime + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+  osc.connect(g).connect(audioCtx.destination);
+  osc.start(startTime);
+  osc.stop(startTime + duration + 0.05);
+}
+function playKick(startTime) {
+  const osc = audioCtx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(140, startTime);
+  osc.frequency.exponentialRampToValueAtTime(40, startTime + 0.12);
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.32, startTime);
+  g.gain.exponentialRampToValueAtTime(0.001, startTime + 0.15);
+  osc.connect(g).connect(audioCtx.destination);
+  osc.start(startTime); osc.stop(startTime + 0.2);
+}
+function playNoise(startTime, duration, gain, highpass) {
+  const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * duration), audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i=0; i<d.length; i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/d.length, 1.5);
+  const src = audioCtx.createBufferSource(); src.buffer = buf;
+  const filt = audioCtx.createBiquadFilter(); filt.type = 'highpass'; filt.frequency.value = highpass;
+  const g = audioCtx.createGain(); g.gain.value = gain;
+  src.connect(filt).connect(g).connect(audioCtx.destination);
+  src.start(startTime); src.stop(startTime + duration + 0.05);
+}
+function scheduleMusic() {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  const lookAhead = 0.1;
+  while (nextNoteTime < audioCtx.currentTime + lookAhead) {
+    const step = currentStep % LOOP_STEPS;
+    const b = BASS[step]; if (b) playTone(b, nextNoteTime, 0.22, 'triangle', 0.14);
+    const l = LEAD[step]; if (l) playTone(l, nextNoteTime, 0.18, 'square',   0.055);
+    if (KICK[step])  playKick(nextNoteTime);
+    if (HAT[step])   playNoise(nextNoteTime, 0.035, 0.05, 6000);
+    if (SNARE[step]) playNoise(nextNoteTime, 0.09,  0.09, 1800);
+    nextNoteTime += SEC_PER_16TH;
+    currentStep++;
+  }
+}
+function startMusic() {
+  if (musicStarted) return;
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    nextNoteTime = audioCtx.currentTime + 0.15;
+    currentStep = 0;
+    musicStarted = true;
+  } catch (e) { showErr('audio init: ' + e.message); }
+}
+function toggleMusic() {
+  if (!audioCtx) return;
+  if (audioCtx.state === 'running') audioCtx.suspend();
+  else audioCtx.resume();
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'm' || e.key === 'M') toggleMusic();
+});
+
 // ---------- INPUT ----------
 let pendingAction = null;
 
@@ -1033,6 +1137,8 @@ cvs.addEventListener('contextmenu', (ev) => {
 
 cvs.addEventListener('click', (ev) => {
   const p = canvasPos(ev);
+  // Any click resumes/starts music (browsers block autoplay before gesture)
+  startMusic();
 
   if (state.scene === 'title') {
     state.scene = 'golf';
@@ -1116,6 +1222,7 @@ function render() {
   updateApartment();
   updateFade();
   updateBall();
+  scheduleMusic();
 
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
