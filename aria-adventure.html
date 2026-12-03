@@ -432,7 +432,8 @@ function doorVerb(v, id) {
       if (!state.f.keyFound) {
         state.f.keyFound = true;
         state.inv.push({ id:'key', name:'Schlüssel' });
-        say('Unter der Matte. Klassiker. Hab einen Schlüssel.', 2400);
+        state.inv.push({ id:'marker', name:'Ballmarker' });
+        say('Unter der Matte: Schlüssel UND ein Ballmarker. Jackpot!', 2800);
       }
       return;
     }
