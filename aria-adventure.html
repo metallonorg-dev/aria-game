@@ -211,18 +211,18 @@ function fadeTo(target, cb) {
 // Each hotspot: { id, name, rect:[x,y,w,h], approachX, approachY?, hidden? }
 
 function hotspotsGolf() {
+  // Rects reflect positions in the painted bg_golf.png.
   const hs = [
-    { id:'bag',   name:'Golftasche', rect:[36,129,33,63],  approachX:78,  approachY:183, hidden: state.f.clubTaken },
-    { id:'bruno', name:'Bruno',      rect:[87,168,36,27],  approachX:138, approachY:186 },
-    { id:'ball',  name:'Golfball',   rect:[207,168,15,15], approachX:201, approachY:183, hidden: state.f.ballInHole },
-    { id:'flag',  name:'Fahne',      rect:[384,111,18,54], approachX:357, approachY:165 },
-    { id:'sign',  name:'Schild',     rect:[150,150,39,21], approachX:162, approachY:183 },
-    { id:'cart',  name:'Golfcart',   rect:[264,144,51,30], approachX:273, approachY:183 },
-    { id:'pond',  name:'Teich',      rect:[294,186,78,15], approachX:315, approachY:195 },
-    { id:'tree_l',name:'Kiefer',     rect:[3,90,45,69],    approachX:45,  approachY:183 },
-    { id:'tree_r',name:'Kiefer',     rect:[429,84,48,78],  approachX:429, approachY:183 },
-    { id:'sun',   name:'Sonne',      rect:[393,21,33,33],  approachX:240, approachY:183 },
-    { id:'sky',   name:'Himmel',     rect:[0,0,W,78],      approachX:240, approachY:183 },
+    { id:'bag',   name:'Golftasche', rect:[5,130,70,100],   approachX:95,  approachY:210, hidden: state.f.clubTaken },
+    { id:'bruno', name:'Bruno',      rect:[135,195,55,35],  approachX:170, approachY:210 },
+    { id:'ball',  name:'Golfball',   rect:[95,210,25,18],   approachX:120, approachY:210, hidden: state.f.ballInHole },
+    { id:'flag',  name:'Fahne',      rect:[262,65,30,40],   approachX:260, approachY:195 },
+    { id:'sign',  name:'Schild',     rect:[130,130,145,55], approachX:200, approachY:210 },
+    { id:'cart',  name:'Golfcart',   rect:[315,120,95,55],  approachX:330, approachY:210 },
+    { id:'tree_l',name:'Eiche',      rect:[0,0,130,160],    approachX:60,  approachY:210 },
+    { id:'tree_r',name:'Birke',      rect:[410,0,70,230],   approachX:430, approachY:210 },
+    { id:'distant',name:'Baumreihe in der Ferne', rect:[150,80,260,50], approachX:240, approachY:210 },
+    { id:'sky',   name:'Himmel',     rect:[150,0,260,80],   approachX:240, approachY:210 },
   ];
   return hs.filter(h => !h.hidden);
 }
@@ -267,13 +267,12 @@ const LOOK = {
   bruno:   'Bruno, Sabines Golden Retriever. Beste Begleitung.',
   ball:    'Mein Titleist. Jetzt rein mit dir!',
   flag:    'Loch 18. Die Fahne flattert einladend.',
-  sign:    '"Loch 18 · 142 m · Par 3"',
+  sign:    'Golf in Wall, mein Lieblingsclub. Rustikal, aber immerhin nahe an Berlin.',
   cart:    'Der Greenkeeper mit seinem Cart. Winkt kurz.',
-  pond:    'Wasserhindernis. Hoffentlich knapp vorbei.',
-  tree_l:  'Robuste Brandenburger Kiefer.',
-  tree_r:  'Noch eine Kiefer. Schlank, schön.',
-  sun:     'Die Sonne meint es gut heute.',
-  sky:     'Blauer Himmel, Wölkchen. Wie im Bilderbuch.',
+  tree_l:  'Eine mächtige Brandenburger Eiche. Steht hier bestimmt schon ewig.',
+  tree_r:  'Birke am Rand des Fairways. Elegant, fast zerbrechlich.',
+  distant: 'Ah, dahinten auf dem Kranichplatz ist der Manfred-Gedächtnisgraben.',
+  sky:     'Grauer Himmel. Typisch Brandenburg.',
   door:    'Meine Wohnungstür. Nummer 4b.',
   doormat: '"Herzlich willkommen" — etwas abgelaufen.',
   bell:    'Die Klingel. Für Gäste.',
@@ -381,15 +380,11 @@ function golfVerb(v, id) {
     say(LOOK.flag);
     return;
   }
-  if (id === 'sign')  { say(LOOK.sign); return; }
+  if (id === 'sign')  { say(LOOK.sign, 3200); return; }
   if (id === 'cart')  { say(LOOK.cart); return; }
-  if (id === 'pond')  {
-    if (v === 'Benutzen') { say('Nein, da bade ich NICHT.', 1800); return; }
-    say(LOOK.pond); return;
-  }
   if (id === 'tree_l'){ say(LOOK.tree_l); return; }
   if (id === 'tree_r'){ say(LOOK.tree_r); return; }
-  if (id === 'sun')   { say(LOOK.sun); return; }
+  if (id === 'distant'){ say(LOOK.distant, 3600); return; }
   if (id === 'sky')   { say(LOOK.sky); return; }
 }
 
@@ -559,6 +554,10 @@ function drawSun(x, y, r) {
 }
 
 // ---------- GOLF SCENE ----------
+// Fairway grass colour (sampled from the painted bg_golf) — used to erase
+// the painted bag + ball when state changes (clubTaken / ballInHole).
+const GRASS = '#8b9c41';
+
 function drawGolfScene(t) {
   if (IMG.bg_golf) {
     ctx.drawImage(IMG.bg_golf, 0, 0);
@@ -566,8 +565,20 @@ function drawGolfScene(t) {
     ctx.fillStyle = C.grass2; ctx.fillRect(0, 0, W, GAME_H);
   }
 
-  // Ball on fairway (bg has no ball baked in)
-  if (!state.f.ballInHole) {
+  // Erase painted bag once taken
+  if (state.f.clubTaken) {
+    ctx.fillStyle = GRASS;
+    ctx.fillRect(5, 148, 70, 82);
+  }
+
+  // Erase painted ball while flying or after sinking
+  if (state.f.ballInHole || _ball.flying) {
+    ctx.fillStyle = GRASS;
+    ctx.fillRect(95, 210, 25, 15);
+  }
+
+  // Flying ball (procedural arc)
+  if (_ball.flying) {
     const ball = computeBallPos();
     ctx.fillStyle = C.ball_shadow;
     ctx.fillRect(ball.x-3, ball.y+2, 6, 2);
@@ -575,19 +586,26 @@ function drawGolfScene(t) {
     ctx.fillRect(ball.x-3, ball.y-3, 6, 6);
   }
 
-  drawBruno(145, 210, t);
+  // Tiny ball by the distant flag after chip-in
+  if (state.f.ballInHole) {
+    ctx.fillStyle = C.ball;
+    ctx.fillRect(275, 95, 2, 2);
+  }
+
+  drawBruno(195, 212, t);
   drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
 }
 
-let _ball = { x: 213, y: 183, flying: false, startT: 0 };
+let _ball = { x: 108, y: 220, flying: false, startT: 0 };
 function computeBallPos() {
   if (!_ball.flying) return { x: _ball.x, y: _ball.y };
-  const u = (state.t - _ball.startT) / 24;
+  const u = (state.t - _ball.startT) / 28;
   if (u < 0) return { x: _ball.x, y: _ball.y };
-  if (u >= 1) return { x: 393, y: 168 };
-  const sx = 213, sy = 183, ex = 393, ey = 168;
+  if (u >= 1) return { x: 275, y: 95 };
+  const sx = 108, sy = 220, ex = 275, ey = 95;
   const x = sx + (ex-sx)*u;
-  const arc = -21 * Math.sin(u * Math.PI);
+  // Higher arc since the flag is in the distance (long chip)
+  const arc = -45 * Math.sin(u * Math.PI);
   const y = sy + (ey-sy)*u + arc;
   return { x: Math.round(x), y: Math.round(y) };
 }
@@ -931,9 +949,9 @@ function updateApartment() {
 
 function updateBall() {
   if (_ball.flying) {
-    if (state.t - _ball.startT > 24) {
+    if (state.t - _ball.startT > 28) {
       _ball.flying = false;
-      _ball.x = 393; _ball.y = 168;
+      _ball.x = 275; _ball.y = 95;
     }
   }
 }
@@ -1079,7 +1097,7 @@ function resetGame() {
   state.fade = 0; state.fadeTarget = 0; state.fadeCb = null;
   state.sunset = 0;
   state.f = { clubTaken:false, ballInHole:false, brunoBark:0, titleBlink:0, keyFound:false, doorOpen:false, ballOnBoard:false, lightOn:false, sleepStarted:0 };
-  _ball = { x: 213, y: 183, flying: false, startT: 0 };
+  _ball = { x: 108, y: 220, flying: false, startT: 0 };
   pendingAction = null;
 }
 
