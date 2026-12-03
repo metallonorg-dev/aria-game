@@ -218,7 +218,7 @@ function hotspotsGolf() {
     { id:'bruno', name:'Bruno',      rect:[170,180,55,30],  approachX:195, approachY:210 },
     { id:'ball',  name:'Golfball',   rect:[298,198,18,12],  approachX:300, approachY:210, hidden: state.f.ballInHole },
     { id:'flag',  name:'Fahne',      rect:[260,55,55,80],   approachX:280, approachY:210 },
-    { id:'sign',  name:'Schild',     rect:[45,170,55,40],   approachX:70,  approachY:210 },
+    { id:'sign',  name:'Schild',     rect:[39,169,62,41],   approachX:70,  approachY:210 },
     { id:'cart',  name:'Golfcart',   rect:[175,150,90,60],  approachX:220, approachY:210 },
     { id:'tree_l',name:'Eiche',      rect:[0,0,130,200],    approachX:50,  approachY:210 },
     { id:'tree_r',name:'Birke',      rect:[410,0,70,210],   approachX:430, approachY:210 },
@@ -555,6 +555,43 @@ function drawSun(x, y, r) {
   }
 }
 
+// ---------- 3x5 pixel font (only the glyphs the game uses) ----------
+const FONT_3X5 = {
+  'L':['100','100','100','100','111'], 'O':['111','101','101','101','111'],
+  'C':['111','100','100','100','111'], 'H':['101','101','111','101','101'],
+  'P':['111','101','111','100','100'], 'A':['010','101','111','101','101'],
+  'R':['110','101','110','101','101'], 'M':['101','111','111','101','101'],
+  '1':['010','110','010','010','111'], '2':['111','001','111','100','111'],
+  '3':['111','001','111','001','111'], '4':['101','101','111','001','001'],
+  '8':['111','101','111','101','111'], '·':['000','000','010','000','000'],
+  ' ':['000','000','000','000','000'],
+};
+function textWidth3x5(str, s) { return str.length * 4 * s - s; }
+function drawText3x5(str, x, y, s, color) {
+  ctx.fillStyle = color;
+  for (let i = 0; i < str.length; i++) {
+    const g = FONT_3X5[str[i]] || FONT_3X5[' '];
+    for (let r = 0; r < 5; r++)
+      for (let c = 0; c < 3; c++)
+        if (g[r][c] === '1') ctx.fillRect(x + (i*4 + c)*s, y + r*s, s, s);
+  }
+}
+
+// Procedural Loch-18 sign at baseline (cx, baseY). ~0.7x Aria height.
+function drawHoleSign(cx, baseY) {
+  const bw = 62, bh = 23, postH = 16;
+  const bx = Math.round(cx - bw/2), by = baseY - postH - bh;
+  ctx.fillStyle = '#5a3a1e'; // Pfosten
+  ctx.fillRect(bx + 8,     by + bh, 3, postH);
+  ctx.fillRect(bx + bw-11, by + bh, 3, postH);
+  ctx.fillStyle = '#2a1a0a'; ctx.fillRect(bx, by, bw, bh); // Rahmen
+  ctx.fillStyle = '#f4efe2'; ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
+  ctx.fillStyle = '#d8d0bc'; ctx.fillRect(bx + 1, by + bh - 2, bw - 2, 1);
+  const l1 = 'LOCH 18', l2 = 'PAR 3 · 142M';
+  drawText3x5(l1, Math.round(cx - textWidth3x5(l1, 2)/2), by + 3,  2, '#1e4a1a');
+  drawText3x5(l2, Math.round(cx - textWidth3x5(l2, 1)/2), by + 15, 1, '#2a1a0a');
+}
+
 // ---------- GOLF SCENE ----------
 // Draws a round pixel-art golf ball centered at (bx, by). Radius 3 = 6-px ball.
 function drawRoundBall(bx, by, r) {
@@ -591,16 +628,28 @@ function drawGolfScene(t) {
     ctx.fillStyle = C.grass2; ctx.fillRect(0, 0, W, GAME_H);
   }
 
-  // Animated drifting clouds (procedural overlay)
+  // Clouds only in the clear sky between oak branches (x>=140) and birch
+  // (x<=425), above the distant hills (y<58). Prevents clouds floating
+  // in front of the painted tree foliage.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(140, 0, 285, 58);
+  ctx.clip();
   drawDriftingClouds(t);
+  ctx.restore();
 
   const aH = ariaHeightPx();
 
-  // Info sign — ~70% Aria height, positioned left
-  drawSpriteH(IMG.spr_sign, 70, GAME_H - 2, Math.round(aH * 0.75));
+  // Procedural info sign (replaces blurry spr_sign.png at small scale)
+  drawHoleSign(70, GAME_H - 2);
 
-  // Golf cart — ~110% Aria height, positioned mid-right
+  // Golf cart sprite — desaturated/darkened so it reads closer to the
+  // painted scene's muted palette (transition hack until we get a better
+  // sprite that matches the old look).
+  ctx.save();
+  ctx.filter = 'saturate(0.35) brightness(0.62) contrast(1.1) sepia(0.15)';
   drawSpriteH(IMG.spr_cart, 220, GAME_H - 2, Math.round(aH * 1.1));
+  ctx.restore();
 
   // Golf bag — ~55% Aria height (bag ~90cm vs Aria ~165cm)
   if (!state.f.clubTaken) {
