@@ -100,6 +100,27 @@ const W = 480, H = 300;
 const GAME_H = 210;
 const UI_TOP = GAME_H;
 
+// --- Asset loading ---
+// Sprites arrive with real alpha channel (magenta→transparent done in Pillow,
+// either in the generation workflow or the local post-process step).
+// Backgrounds are opaque. All loaded directly — no runtime canvas processing
+// because file:// taints canvases and blocks getImageData.
+const ASSET_FILES = [
+  'bg_golf', 'bg_door', 'bg_apartment',
+  'scr_title', 'scr_end',
+  'spr_aria_idle_r', 'spr_aria_swing', 'spr_aria_sleep',
+  'spr_bruno_idle',
+];
+const IMG = {};
+let assetsLoaded = 0;
+
+ASSET_FILES.forEach(name => {
+  const img = new Image();
+  img.onload = () => { IMG[name] = img; assetsLoaded++; };
+  img.onerror = () => { showErr('asset load failed: ' + name); assetsLoaded++; };
+  img.src = 'assets/' + name + '.png';
+});
+
 const C = {
   black:'#000', white:'#ffffff', red:'#e63946',
   sky1:'#79b8e8', sky2:'#a9d4f0', cloud:'#ffffff',
@@ -539,91 +560,22 @@ function drawSun(x, y, r) {
 
 // ---------- GOLF SCENE ----------
 function drawGolfScene(t) {
-  drawSky(t);
-  drawSun(408, 39, 12);
-
-  // Distant hills
-  ctx.fillStyle = C.grass_dark;
-  for (let x=0; x<W; x++) {
-    const h = 9 + Math.round(6*Math.sin(x*0.03) + 4*Math.sin(x*0.07+1));
-    ctx.fillRect(x, 72, 1, h);
+  if (IMG.bg_golf) {
+    ctx.drawImage(IMG.bg_golf, 0, 0);
+  } else {
+    ctx.fillStyle = C.grass2; ctx.fillRect(0, 0, W, GAME_H);
   }
 
-  // Rough grass
-  ctx.fillStyle = C.grass2;
-  ctx.fillRect(0, 78, W, GAME_H-78);
-  // Fairway band
-  ctx.fillStyle = C.fairway1;
-  ctx.beginPath();
-  ctx.moveTo(90, 210); ctx.lineTo(180, 210);
-  ctx.lineTo(270, 135); ctx.lineTo(225, 135); ctx.closePath();
-  ctx.fill();
-  // Fairway texture dots
-  ctx.fillStyle = C.fairway2;
-  for (let i=0;i<60;i++) {
-    const rx = 105 + (i*7)%135;
-    const ry = 142 + (i*11)%63;
-    ctx.fillRect(rx, ry, 1, 1);
-  }
-  // Rough grass texture
-  ctx.fillStyle = C.grass3;
-  for (let i=0;i<160;i++) {
-    const rx = (i*37) % W;
-    const ry = 82 + ((i*23) % (GAME_H-82));
-    ctx.fillRect(rx, ry, 1, 1);
+  // Ball on fairway (bg has no ball baked in)
+  if (!state.f.ballInHole) {
+    const ball = computeBallPos();
+    ctx.fillStyle = C.ball_shadow;
+    ctx.fillRect(ball.x-3, ball.y+2, 6, 2);
+    ctx.fillStyle = C.ball;
+    ctx.fillRect(ball.x-3, ball.y-3, 6, 6);
   }
 
-  // Pond
-  ctx.fillStyle = C.water;
-  ctx.fillRect(297, 189, 72, 9);
-  ctx.fillRect(303, 186, 60, 3);
-  ctx.fillRect(309, 198, 48, 3);
-  ctx.fillStyle = C.water_hi;
-  const wave = Math.floor(t/8) % 3;
-  ctx.fillRect(315 + wave*3, 191, 9, 1);
-  ctx.fillRect(342 + wave*3, 194, 9, 1);
-
-  // Trees
-  drawTree(24, 159);
-  drawTree(447, 162);
-
-  // Sign
-  ctx.fillStyle = C.sign;
-  ctx.fillRect(153, 156, 36, 15);
-  ctx.fillStyle = C.sign_text;
-  ctx.fillRect(156, 159, 30, 1);
-  ctx.fillRect(156, 162, 21, 1);
-  ctx.fillRect(156, 165, 27, 1);
-  ctx.fillStyle = C.bag;
-  ctx.fillRect(157, 168, 3, 5);
-  ctx.fillRect(181, 168, 3, 5);
-
-  // Golf cart
-  {
-    const cx = 267;
-    ctx.fillStyle = C.cart;
-    ctx.fillRect(cx, 150, 48, 18);
-    ctx.fillStyle = C.cart_dark;
-    ctx.fillRect(cx, 144, 48, 6);
-    ctx.fillRect(cx+3, 156, 42, 3);
-    ctx.fillStyle = C.cart_tire;
-    ctx.fillRect(cx+6, 168, 6, 6);
-    ctx.fillRect(cx+36, 168, 6, 6);
-  }
-
-  // Flag + hole
-  const holeX = 393, holeY = 168;
-  ctx.fillStyle = C.hole;
-  ctx.fillRect(holeX-6, holeY, 12, 4);
-  ctx.fillStyle = C.flagpole;
-  ctx.fillRect(holeX-1, 111, 2, 57);
-  const fw = 15 + Math.sin(t*0.1)*1.5;
-  ctx.fillStyle = C.flag;
-  ctx.fillRect(holeX, 111, Math.round(fw), 9);
-  ctx.fillStyle = C.flag_shadow;
-  ctx.fillRect(holeX, 119, Math.round(fw), 2);
-
-  // Bag (unless taken)
+  // Bag (unless taken) — overlay since bg_golf has no bag
   if (!state.f.clubTaken) {
     const bx = 45;
     ctx.fillStyle = C.bag;
@@ -639,21 +591,7 @@ function drawGolfScene(t) {
     ctx.fillRect(bx+9, 135, 6, 3);
   }
 
-  // Ball (unless in hole)
-  if (!state.f.ballInHole) {
-    const ball = computeBallPos();
-    ctx.fillStyle = C.ball_shadow;
-    ctx.fillRect(ball.x-3, ball.y+2, 6, 2);
-    ctx.fillStyle = C.ball;
-    ctx.fillRect(ball.x-3, ball.y-3, 6, 6);
-  } else {
-    ctx.fillStyle = C.ball;
-    ctx.fillRect(holeX-1, holeY, 3, 2);
-  }
-
-  // Bruno
   drawBruno(108, 177, t);
-
   drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
 }
 
@@ -684,142 +622,35 @@ function drawTree(cx, baseY) {
 }
 
 function drawBruno(x, y, t) {
-  const barking = state.f.brunoBark > state.t;
-  const wag = Math.floor(t/6) % 2;
-  // Body
-  ctx.fillStyle = C.bruno1;
-  ctx.fillRect(x-12, y-9, 21, 9);
-  ctx.fillStyle = C.bruno2;
-  ctx.fillRect(x-12, y-3, 21, 3);
-  // Legs
-  ctx.fillRect(x-10, y, 3, 3);
-  ctx.fillRect(x-4,  y, 3, 3);
-  ctx.fillRect(x+2,  y, 3, 3);
-  ctx.fillRect(x+6,  y, 3, 3);
-  // Head
-  ctx.fillStyle = C.bruno1;
-  ctx.fillRect(x+6, y-15, 12, 9);
-  ctx.fillRect(x+15, y-13, 3, 6);
-  // Ear
-  ctx.fillStyle = C.bruno3;
-  ctx.fillRect(x+6, y-17, 5, 6);
-  // Eye
-  ctx.fillStyle = C.black;
-  ctx.fillRect(x+12, y-12, 2, 2);
-  // Nose
-  ctx.fillRect(x+16, y-9, 2, 2);
-  // Tail (wag)
-  ctx.fillStyle = C.bruno2;
-  if (wag) ctx.fillRect(x-16, y-9, 5, 3);
-  else      ctx.fillRect(x-16, y-6, 5, 3);
-  // Bark
-  if (barking) {
+  const sp = IMG.spr_bruno_idle;
+  if (sp) {
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(x-14, y, 28, 3);
+    ctx.drawImage(sp, Math.round(x - sp.width/2), y - sp.height);
+  } else {
+    ctx.fillStyle = C.bruno1;
+    ctx.fillRect(x-12, y-15, 24, 15);
+  }
+  if (state.f.brunoBark > state.t) {
     ctx.fillStyle = C.ui_fg;
-    ctx.font = 'bold 12px monospace';
-    ctx.fillText('WUFF!', x+9, y-21);
+    ctx.font = 'bold 14px monospace';
+    ctx.fillText('WUFF!', x+15, y-70);
   }
 }
 
 // ---------- DOOR SCENE ----------
 function drawDoorScene(t) {
-  for (let y=0; y<GAME_H; y++) {
-    const k = y / GAME_H;
-    ctx.fillStyle = k < 0.7 ? C.wall1 : C.wall2;
-    ctx.fillRect(0, y, W, 1);
-  }
-  // Floor
-  ctx.fillStyle = C.floor1;
-  ctx.fillRect(0, 192, W, 18);
-  ctx.fillStyle = C.floor2;
-  for (let x=0;x<W;x+=18) ctx.fillRect(x, 195, 1, 15);
-  for (let x=0;x<W;x+=36) ctx.fillRect(x, 201, 1, 9);
-
-  // Baseboard
-  ctx.fillStyle = C.frame;
-  ctx.fillRect(0, 189, W, 3);
-
-  // Stairs to left
-  for (let i=0;i<6;i++) {
-    ctx.fillStyle = i%2 ? C.stair1 : C.stair2;
-    ctx.fillRect(0, 192 - i*3, 90 - i*12, 3);
-  }
-
-  // Window right
-  ctx.fillStyle = C.frame;
-  ctx.fillRect(327, 27, 135, 138);
-  ctx.fillStyle = C.window_sky;
-  ctx.fillRect(333, 33, 123, 126);
-  ctx.fillStyle = C.frame;
-  ctx.fillRect(393, 33, 3, 126);
-  ctx.fillRect(333, 93, 123, 3);
-  // Houses outside
-  ctx.fillStyle = '#9a7a5a';
-  ctx.fillRect(336, 105, 30, 54);
-  ctx.fillRect(372, 96,  21, 63);
-  ctx.fillRect(423, 108, 30, 51);
-  ctx.fillStyle = '#4a3828';
-  for (let y=111;y<159;y+=6) {
-    ctx.fillRect(342, y, 3, 3);
-    ctx.fillRect(378, y, 3, 3);
-    ctx.fillRect(429, y, 3, 3);
-  }
-
-  // Door (center)
-  const dx = 192;
-  if (!state.f.doorOpen) {
-    ctx.fillStyle = C.door_dark;
-    ctx.fillRect(dx-3, 42, 102, 150);
-    ctx.fillStyle = C.door;
-    ctx.fillRect(dx, 45, 96, 144);
-    // panels
-    ctx.fillStyle = C.door_dark;
-    ctx.fillRect(dx+6,  54, 36, 48);
-    ctx.fillRect(dx+54, 54, 36, 48);
-    ctx.fillRect(dx+6,  114, 36, 66);
-    ctx.fillRect(dx+54, 114, 36, 66);
-    // Knob
-    ctx.fillStyle = C.doorknob;
-    ctx.fillRect(dx+81, 117, 5, 5);
-    // Number plate
-    ctx.fillStyle = C.doorknob;
-    ctx.fillRect(dx+42, 69, 15, 9);
-    ctx.fillStyle = C.door_dark;
-    ctx.font = 'bold 8px monospace';
-    ctx.fillText('4b', dx+45, 76);
-    // Sabine's note
-    ctx.fillStyle = C.wall1;
-    ctx.fillRect(dx+9, 72, 27, 21);
-    ctx.fillStyle = C.frame;
-    ctx.fillRect(dx+12, 76, 21, 2);
-    ctx.fillRect(dx+12, 81, 15, 2);
-    ctx.fillRect(dx+12, 86, 18, 2);
+  if (IMG.bg_door) {
+    ctx.drawImage(IMG.bg_door, 0, 0);
   } else {
-    // Open door
-    ctx.fillStyle = C.door_dark;
-    ctx.fillRect(dx-3, 42, 102, 150);
+    ctx.fillStyle = C.wall1; ctx.fillRect(0, 0, W, GAME_H);
+  }
+
+  // Door open overlay (dark opening where the closed door was in the bg)
+  if (state.f.doorOpen) {
     ctx.fillStyle = '#1a0e05';
-    ctx.fillRect(dx+9, 48, 81, 138);
-  }
-
-  // Bell right of door
-  ctx.fillStyle = C.doorknob;
-  ctx.fillRect(294, 99, 15, 15);
-  ctx.fillStyle = C.door_dark;
-  ctx.fillRect(298, 103, 6, 6);
-
-  // Doormat
-  if (!state.f.keyFound) {
-    ctx.fillStyle = C.doormat;
-    ctx.fillRect(174, 183, 132, 15);
-    ctx.fillStyle = C.doormat_text;
-    for (let i=0;i<14;i++) ctx.fillRect(195 + i*6, 188, 3, 2);
-  } else {
-    // Mat flipped
-    ctx.fillStyle = C.doormat;
-    ctx.fillRect(174, 180, 132, 3);
-    ctx.fillRect(174, 192, 132, 6);
-    ctx.fillStyle = C.doormat_text;
-    ctx.fillRect(177, 183, 126, 9);
+    ctx.fillRect(192, 45, 96, 144);
   }
 
   drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
@@ -828,321 +659,88 @@ function drawDoorScene(t) {
 // ---------- APARTMENT SCENE ----------
 function drawAptScene(t) {
   const night = state.sunset;
-  const wallR = Math.round(242 - 80*night);
-  const wallG = Math.round(234 - 80*night);
-  const wallB = Math.round(220 - 100*night + 60*(1-night));
-  ctx.fillStyle = `rgb(${clamp(wallR,30,255)},${clamp(wallG,30,255)},${clamp(wallB,30,255)})`;
-  ctx.fillRect(0, 0, W, 168);
 
-  // Floor
-  ctx.fillStyle = C.floor1;
-  ctx.fillRect(0, 168, W, GAME_H-168);
-  ctx.fillStyle = C.floor2;
-  for (let x=0;x<W;x+=24) ctx.fillRect(x, 171, 1, GAME_H-171);
-  for (let x=12;x<W;x+=24) ctx.fillRect(x, 180, 1, GAME_H-180);
-
-  // Baseboard
-  ctx.fillStyle = C.frame;
-  ctx.fillRect(0, 165, W, 3);
-
-  // Light switch
-  ctx.fillStyle = C.wall_cold;
-  ctx.fillRect(5, 87, 15, 21);
-  ctx.fillStyle = state.f.lightOn ? C.ui_hover : C.wall2;
-  ctx.fillRect(9, 93, 6, 9);
-
-  // Window
-  ctx.fillStyle = C.frame;
-  ctx.fillRect(24, 12, 117, 135);
-  // Sky based on sunset
-  let sr, sg, sb;
-  if (night < 0.5) {
-    const k = night*2;
-    sr = Math.round(158 + 80*k); sg = Math.round(197 - 90*k); sb = Math.round(216 - 100*k);
-  } else if (night < 0.85) {
-    const k = (night-0.5)/0.35;
-    sr = Math.round(238 - 180*k); sg = Math.round(107 - 60*k); sb = Math.round(116 - 40*k);
+  if (IMG.bg_apartment) {
+    ctx.drawImage(IMG.bg_apartment, 0, 0);
   } else {
-    sr = 26; sg = 42; sb = 74;
+    ctx.fillStyle = C.wall1; ctx.fillRect(0, 0, W, GAME_H);
   }
-  ctx.fillStyle = `rgb(${sr},${sg},${sb})`;
-  ctx.fillRect(30, 18, 105, 123);
-  // Sun during sunset
-  if (night > 0.2 && night < 0.9) {
-    const sunY = 45 + night * 75;
-    ctx.fillStyle = night < 0.7 ? C.sun : C.sun_glow;
-    for (let dy=-6; dy<=6; dy++)
-      for (let dx=-6; dx<=6; dx++)
-        if (dx*dx+dy*dy <= 36) ctx.fillRect(82+dx, Math.round(sunY)+dy, 1, 1);
-  }
-  // Fernsehturm silhouette
-  ctx.fillStyle = night > 0.7 ? '#0a0a1e' : '#2a2a3a';
-  ctx.fillRect(99, 60, 3, 81);
-  ctx.fillRect(94, 66, 13, 9);
-  ctx.fillRect(97, 75, 7, 30);
-  // Stars at night
-  if (night > 0.85) {
-    ctx.fillStyle = C.white;
-    ctx.fillRect(42, 30, 2, 2);
-    ctx.fillRect(60, 45, 2, 2);
-    ctx.fillRect(117, 39, 2, 2);
-    ctx.fillRect(126, 63, 2, 2);
-    ctx.fillRect(51, 75, 2, 2);
-  }
-  // Window cross
-  ctx.fillStyle = C.frame;
-  ctx.fillRect(81, 18, 3, 123);
-  ctx.fillRect(30, 75, 105, 3);
 
-  // Photo of Papa
-  ctx.fillStyle = C.photo_frame;
-  ctx.fillRect(150, 30, 30, 36);
-  ctx.fillStyle = C.photo;
-  ctx.fillRect(153, 33, 24, 30);
-  ctx.fillStyle = C.skin;
-  ctx.fillRect(162, 39, 6, 6);
-  ctx.fillStyle = C.polo;
-  ctx.fillRect(160, 45, 9, 12);
-
-  // Ball collection board
-  const bx = 195, by = 21;
-  ctx.fillStyle = C.board;
-  ctx.fillRect(bx, by, 141, 105);
-  ctx.fillStyle = C.board_dark;
-  ctx.fillRect(bx, by, 141, 4);
-  ctx.fillRect(bx, by, 4, 105);
-  ctx.fillRect(bx+137, by, 4, 105);
-  ctx.fillRect(bx, by+101, 141, 4);
-  // Slots: 6x3 = 18
-  for (let row=0;row<3;row++) {
-    for (let col=0;col<6;col++) {
-      const sx = bx + 12 + col*21;
-      const sy = by + 12 + row*30;
-      ctx.fillStyle = C.board_hole;
-      ctx.fillRect(sx, sy, 15, 15);
-      const idx = row*6 + col;
-      const filled = state.f.ballOnBoard ? true : (idx < 17);
-      if (filled) {
-        ctx.fillStyle = C.ball;
-        ctx.fillRect(sx+3, sy+3, 9, 9);
-        ctx.fillStyle = C.ball_shadow;
-        ctx.fillRect(sx+3, sy+11, 9, 1);
-      }
+  // Sunset warm tint (bg is daylight; tint toward orange, then blue)
+  if (night > 0.1) {
+    ctx.save();
+    if (night < 0.7) {
+      ctx.globalCompositeOperation = 'multiply';
+      const a = (night - 0.1) * 0.35;
+      ctx.fillStyle = `rgba(255,170,100,${a})`;
+      ctx.fillRect(0, 0, W, GAME_H);
+    } else {
+      ctx.globalCompositeOperation = 'multiply';
+      const a = Math.min(0.7, (night - 0.5) * 0.9);
+      ctx.fillStyle = `rgba(40,55,110,${a})`;
+      ctx.fillRect(0, 0, W, GAME_H);
     }
+    ctx.restore();
   }
-  // Label
-  ctx.fillStyle = C.ui_fg;
-  ctx.font = 'bold 9px monospace';
-  ctx.fillText('ARIA · 18 HOLES', bx+21, by+93);
 
-  // Closet
-  ctx.fillStyle = C.frame;
-  ctx.fillRect(348, 63, 69, 99);
-  ctx.fillStyle = C.door;
-  ctx.fillRect(351, 66, 30, 93);
-  ctx.fillRect(384, 66, 30, 93);
-  ctx.fillStyle = C.doorknob;
-  ctx.fillRect(378, 108, 3, 5);
-  ctx.fillRect(385, 108, 3, 5);
-
-  // Monstera
-  ctx.fillStyle = C.plant_pot;
-  ctx.fillRect(420, 135, 30, 27);
-  ctx.fillStyle = C.plant1;
-  ctx.fillRect(426, 90,  21, 45);
-  ctx.fillRect(417, 96,  12, 33);
-  ctx.fillRect(447, 102, 12, 30);
-  ctx.fillStyle = C.plant2;
-  ctx.fillRect(429, 84, 15, 12);
-  ctx.fillRect(435, 102, 9, 9);
-  ctx.fillRect(423, 114, 6, 6);
-  ctx.fillRect(450, 108, 6, 6);
-
-  // Ceiling lamp
-  ctx.fillStyle = C.lamp_wire;
-  ctx.fillRect(237, 0, 2, 9);
-  ctx.fillStyle = state.f.lightOn ? C.lamp_shade : C.lamp_off;
-  ctx.fillRect(225, 9, 24, 15);
-  ctx.fillStyle = C.lamp_wire;
-  ctx.fillRect(225, 21, 24, 3);
+  // Lamp warm glow when on
   if (state.f.lightOn) {
-    ctx.fillStyle = 'rgba(255, 224, 96, 0.25)';
+    ctx.fillStyle = 'rgba(255, 224, 96, 0.22)';
     ctx.fillRect(195, 162, 90, 48);
   }
 
-  // Bed
-  const bedX = 336;
-  ctx.fillStyle = C.bed_frame;
-  ctx.fillRect(bedX, 144, 138, 60);
-  ctx.fillStyle = C.bed_sheet;
-  ctx.fillRect(bedX+3, 150, 132, 45);
-  ctx.fillStyle = C.bed_cover;
-  ctx.fillRect(bedX+3, 165, 132, 30);
-  ctx.fillStyle = C.bed_pillow;
-  ctx.fillRect(bedX+6, 150, 36, 18);
-  // Sleeping Aria on bed
-  if (state.aria.sleeping) {
-    ctx.fillStyle = C.skin;
-    ctx.fillRect(bedX+15, 153, 9, 9);
-    ctx.fillStyle = C.hair;
-    ctx.fillRect(bedX+13, 151, 12, 5);
-    ctx.fillStyle = C.bed_cover;
-    ctx.fillRect(bedX+24, 162, 72, 12);
-    const zT = state.t - state.f.sleepStarted;
-    const zy = 141 - (zT*0.4)%21;
-    ctx.fillStyle = C.frame;
-    ctx.font = 'bold 12px monospace';
-    ctx.fillText('z', bedX+33, zy);
-    ctx.fillText('Z', bedX+42, zy-9);
-  }
-
-  // Putting mat
-  ctx.fillStyle = C.mat_green;
-  ctx.fillRect(183, 180, 174, 18);
-  ctx.fillStyle = C.mat_trim;
-  ctx.fillRect(183, 180, 174, 2);
-  ctx.fillRect(183, 196, 174, 2);
-  // hole in mat
-  ctx.fillStyle = C.black;
-  ctx.fillRect(333, 186, 6, 6);
-
-  // Ball on mat
-  if (!state.f.ballOnBoard && !state.inv.find(i=>i.id==='ball')) {
+  // 18th ball placed on board (bg shows 17; add the last one roughly at the empty slot)
+  if (state.f.ballOnBoard) {
     ctx.fillStyle = C.ball;
-    ctx.fillRect(276, 183, 6, 6);
+    ctx.fillRect(305, 117, 10, 10);
     ctx.fillStyle = C.ball_shadow;
-    ctx.fillRect(276, 188, 6, 1);
+    ctx.fillRect(305, 125, 10, 2);
   }
 
   if (!state.aria.sleeping) drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
 
+  // Sleeping Aria on bed (drawn on top of bg)
+  if (state.aria.sleeping && IMG.spr_aria_sleep) {
+    ctx.drawImage(IMG.spr_aria_sleep, 340, 150);
+    const zT = state.t - state.f.sleepStarted;
+    const zy = 141 - (zT*0.4)%21;
+    ctx.fillStyle = C.frame;
+    ctx.font = 'bold 14px monospace';
+    ctx.fillText('z', 390, zy);
+    ctx.fillText('Z', 402, zy-10);
+  }
+
   // Darkness overlay at night (if lamp off)
   if (night > 0.6 && !state.f.lightOn) {
-    const a = Math.min(0.6, (night-0.6)/0.4 * 0.6);
+    const a = Math.min(0.55, (night-0.6)/0.4 * 0.55);
     ctx.fillStyle = `rgba(10,14,30,${a})`;
     ctx.fillRect(0, 0, W, GAME_H);
   }
 }
 
 // ---------- ARIA SPRITE ----------
-// Drawn with more detail now that we have 1.5x the pixels.
 function drawAria(x, y, dir, t) {
   if (state.aria.hidden) return;
-  const walking = state.aria.walking;
-  const frame = walking ? Math.floor(state.aria.walkFrame) % 4 : 0;
-  const bob = walking ? [0,-1,0,0][frame] : 0;
-  const legPhase = [0,1,2,1][frame];
-
-  const sx = dir < 0 ? -1 : 1;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(sx, 1);
+  const swing = state.aria.swinging > state.t;
+  const sprite = swing ? IMG.spr_aria_swing : IMG.spr_aria_idle_r;
 
   // Shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  ctx.fillRect(-8, 0, 15, 3);
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(x-10, y, 20, 3);
 
-  const pj = state.aria.inPajamas;
-  const shirt = pj ? C.pajamas : C.polo;
-  const shirtShadow = pj ? C.pajamas_dark : C.polo_shadow;
-  const bottom = pj ? C.pajamas : C.skirt;
-
-  // Legs
-  ctx.fillStyle = C.skin;
-  if (legPhase === 0) {
-    ctx.fillRect(-4, -12, 3, 9);
-    ctx.fillRect(2,  -12, 3, 9);
-  } else if (legPhase === 1) {
-    ctx.fillRect(-6, -12, 3, 9);
-    ctx.fillRect(3,  -12, 3, 9);
-  } else {
-    ctx.fillRect(-3, -12, 3, 9);
-    ctx.fillRect(1,  -12, 3, 9);
-  }
-  // Shoes
-  ctx.fillStyle = C.shoes;
-  if (legPhase === 0) {
-    ctx.fillRect(-6, -3, 5, 3);
-    ctx.fillRect(1,  -3, 5, 3);
-  } else if (legPhase === 1) {
-    ctx.fillRect(-7, -3, 5, 3);
-    ctx.fillRect(3,  -3, 5, 3);
-  } else {
-    ctx.fillRect(-5, -3, 5, 3);
-    ctx.fillRect(1,  -3, 5, 3);
+  if (!sprite) {
+    // Fallback: magenta placeholder so the sprite is at least visible
+    ctx.fillStyle = '#ff00ff';
+    ctx.fillRect(x-6, y-40, 12, 40);
+    return;
   }
 
-  // Skirt / pajama shorts
-  ctx.fillStyle = bottom;
-  ctx.fillRect(-6, -17, 12, 6);
-  ctx.fillStyle = shirtShadow;
-  ctx.fillRect(-6, -12, 12, 1);
-
-  // Torso
-  ctx.fillStyle = shirt;
-  ctx.fillRect(-6, -27 + bob, 12, 12);
-  ctx.fillStyle = shirtShadow;
-  ctx.fillRect(-6, -17 + bob, 12, 2);
-  // Collar
-  if (!pj) {
-    ctx.fillStyle = shirtShadow;
-    ctx.fillRect(-2, -27+bob, 4, 2);
-  }
-
-  // Arms
-  const swing = state.aria.swinging > state.t;
-  if (swing) {
-    // Club swing pose: both arms forward+down
-    ctx.fillStyle = C.skin;
-    ctx.fillRect(3,  -24+bob, 15, 3);
-    ctx.fillRect(15, -21+bob, 3, 9);
-    // Club
-    ctx.fillStyle = C.club_grip;
-    ctx.fillRect(15, -21+bob, 3, 3);
-    ctx.fillStyle = C.club;
-    ctx.fillRect(18, -18+bob, 15, 2);
-    ctx.fillRect(30, -17+bob, 6, 4);
-  } else {
-    ctx.fillStyle = shirt;
-    const armSwing = walking ? [0,2,0,-2][frame] : 0;
-    ctx.fillRect(-8, -26+bob, 2, 8+armSwing);
-    ctx.fillRect(6,  -26+bob, 2, 8-armSwing);
-    ctx.fillStyle = C.skin;
-    ctx.fillRect(-8, -18+bob+armSwing, 2, 3);
-    ctx.fillRect(6,  -18+bob-armSwing, 2, 3);
-  }
-
-  // Neck
-  ctx.fillStyle = C.skin;
-  ctx.fillRect(-2, -29+bob, 4, 2);
-
-  // Head
-  ctx.fillStyle = C.skin;
-  ctx.fillRect(-5, -40+bob, 10, 11);
-  ctx.fillStyle = C.skin_dark;
-  ctx.fillRect(-5, -31+bob, 10, 2);
-  // Hair (top + sides)
-  ctx.fillStyle = C.hair;
-  ctx.fillRect(-6, -41+bob, 12, 4);
-  ctx.fillRect(-6, -39+bob, 2, 8);
-  ctx.fillRect(4,  -39+bob, 2, 5);
-  // Ponytail
-  ctx.fillRect(-8, -37+bob, 2, 10);
-  ctx.fillRect(-9, -34+bob, 1, 6);
-
-  // Eye
-  ctx.fillStyle = C.black;
-  ctx.fillRect(1, -35+bob, 2, 2);
-  // Eyebrow (new detail)
-  ctx.fillStyle = C.hair;
-  ctx.fillRect(1, -37+bob, 3, 1);
-  // Mouth
-  ctx.fillStyle = C.black;
-  ctx.fillRect(0, -32+bob, 3, 1);
-  // Cheek blush (new detail)
-  ctx.fillStyle = C.skin_dark;
-  ctx.fillRect(3, -33+bob, 1, 1);
-
+  const sw = sprite.width, sh = sprite.height;
+  // Draw centered on x horizontally, feet at y.
+  ctx.save();
+  ctx.translate(x, y);
+  if (dir < 0) ctx.scale(-1, 1);
+  ctx.drawImage(sprite, -Math.round(sw/2), -sh);
   ctx.restore();
 }
 
@@ -1214,57 +812,44 @@ function buildCommandLine() {
 
 // ---------- TITLE / END ----------
 function drawTitle(t) {
-  ctx.fillStyle = '#0a1a10';
-  ctx.fillRect(0, 0, W, H);
-  // Big sun behind
-  ctx.fillStyle = '#1b4332';
-  for (let i=0;i<120;i++) {
-    const r = 90 + i;
-    ctx.fillRect(W/2 - r/2, H/2 - 30, r, 1);
+  if (IMG.scr_title) {
+    ctx.drawImage(IMG.scr_title, 0, 0);
+  } else {
+    ctx.fillStyle = '#0a1a10';
+    ctx.fillRect(0, 0, W, H);
   }
-  // Decorative golf ball (bigger, with more dimples)
-  ctx.fillStyle = C.ball;
-  const bx = W/2, by = 105;
-  const R = 18;
-  for (let dy=-R; dy<=R; dy++)
-    for (let dx=-R; dx<=R; dx++)
-      if (dx*dx+dy*dy <= R*R - 30) ctx.fillRect(bx+dx, by+dy, 1, 1);
-  ctx.fillStyle = C.ball_shadow;
-  for (let dy=-R; dy<=R; dy++)
-    for (let dx=-R; dx<=R; dx++) {
-      const d = dx*dx + (dy+9)*(dy+9);
-      if (d > 120 && d <= 240 && dx*dx+dy*dy <= R*R) ctx.fillRect(bx+dx, by+dy, 1, 1);
-    }
-  // Dimples
-  ctx.fillStyle = C.black;
-  const dimples = [[-8,-7],[3,-3],[-4,5],[6,6],[-9,2],[0,9],[-2,-10],[9,-1],[-11,-2],[2,-8]];
-  for (const [ddx,ddy] of dimples) ctx.fillRect(bx+ddx, by+ddy, 1, 1);
-
-  // Blinking prompt
+  // Blinking prompt (overlay on painted art)
   state.f.titleBlink = (state.f.titleBlink + 1) % 60;
   if (state.f.titleBlink < 40) {
     ctx.fillStyle = C.ui_hover;
-    ctx.font = 'bold 12px monospace';
-    ctx.fillText('Klicke, um zu starten', W/2 - 82, 255);
+    ctx.font = 'bold 14px monospace';
+    ctx.fillText('Klicke, um zu starten', W/2 - 95, 258);
   }
-  // Chapter
-  ctx.fillStyle = C.ui_fg_dim;
-  ctx.font = 'italic 12px Georgia, serif';
-  ctx.fillText('Kapitel 1', W/2 - 30, 288);
+  // Chapter label
+  ctx.fillStyle = C.ui_fg;
+  ctx.font = 'italic 14px Georgia, serif';
+  ctx.fillText('Kapitel 1', W/2 - 32, 285);
 }
 
 function drawEnd(t) {
-  ctx.fillStyle = C.black;
-  ctx.fillRect(0, 0, W, H);
+  if (IMG.scr_end) {
+    ctx.drawImage(IMG.scr_end, 0, 0);
+    // Dark strip at top for ENDE text
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(0, 0, W, 54);
+  } else {
+    ctx.fillStyle = C.black;
+    ctx.fillRect(0, 0, W, H);
+  }
   ctx.fillStyle = C.ui_border;
   ctx.font = 'bold 30px Georgia, serif';
-  ctx.fillText('ENDE', W/2 - 36, H/2 - 6);
+  ctx.fillText('ENDE', W/2 - 42, 40);
   ctx.fillStyle = C.ui_fg;
   ctx.font = 'italic 14px Georgia, serif';
-  ctx.fillText('Gute Nacht, Aria.', W/2 - 69, H/2 + 24);
+  ctx.fillText('Gute Nacht, Aria.', W/2 - 78, H - 28);
   ctx.fillStyle = C.ui_fg_dim;
   ctx.font = '11px monospace';
-  ctx.fillText('Danke fürs Spielen.', W/2 - 69, H-21);
+  ctx.fillText('Klicke für Neustart', W/2 - 74, H - 12);
 }
 
 // ---------- SPEECH BUBBLE ----------
