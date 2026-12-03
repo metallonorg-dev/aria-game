@@ -66,10 +66,6 @@
 </style>
 </head>
 <body>
-<div class="logos">
-  <img src="indigolf-logo.png" alt="Indigolf">
-  <img class="pixel" src="aria-adventure-logo-pixel.png" alt="Indigolf (Pixel)">
-</div>
 <h2>Golf ist mehr als ein Sport. Es ist ein Lebensgefühl.</h2>
 <canvas id="c" width="480" height="300"></canvas>
 <div id="err"></div>
@@ -268,7 +264,7 @@ const LOOK = {
   ball:    'Mein Titleist. Jetzt rein mit dir!',
   flag:    'Loch 18. Die Fahne flattert einladend.',
   sign:    'Golf in Wall, mein Lieblingsclub. Rustikal, aber immerhin nahe an Berlin.',
-  cart:    'Der Greenkeeper mit seinem Cart. Winkt kurz.',
+  cart:    'Ein altes E-Cart, nicht so geil wie die in Apeldör.',
   tree_l:  'Eine mächtige Brandenburger Eiche. Steht hier bestimmt schon ewig.',
   tree_r:  'Birke am Rand des Fairways. Elegant, fast zerbrechlich.',
   distant: 'Ah, dahinten auf dem Kranichplatz ist der Manfred-Gedächtnisgraben.',
@@ -382,7 +378,14 @@ function golfVerb(v, id) {
     return;
   }
   if (id === 'sign')  { say(LOOK.sign, 3200); return; }
-  if (id === 'cart')  { say(LOOK.cart); return; }
+  if (id === 'cart') {
+    if (v === 'Benutzen' || v === 'Nehmen') {
+      playCartBeep();
+      say('Piep piep! Nicht meins.', 1800);
+      return;
+    }
+    say(LOOK.cart); return;
+  }
   if (id === 'tree_l'){ say(LOOK.tree_l); return; }
   if (id === 'tree_r'){ say(LOOK.tree_r); return; }
   if (id === 'distant'){ say(LOOK.distant, 3600); return; }
@@ -404,6 +407,8 @@ function swingAndChipIn() {
     fadeTo(1, () => {
       state.scene = 'door';
       state.phase = 'enter';
+      // Inventory is "stowed in the bag" for the door scene — clear Eisen 9.
+      state.inv = state.inv.filter(i => i.id !== 'club');
       state.aria.x = 30; state.aria.y = 210; state.aria.tx = 90; state.aria.ty = 210; state.aria.dir = 1;
       say('Vierter Stock. Wo ist mein Schlüssel?', 2400);
       fadeTo(0);
@@ -577,6 +582,18 @@ function drawText3x5(str, x, y, s, color) {
   }
 }
 
+// Tiny stylised seagull logo, 7x3 pixels (flying V silhouette)
+function drawSeagull(x, y, color) {
+  ctx.fillStyle = color || '#2a1a0a';
+  ctx.fillRect(x+0, y+0, 1, 1);
+  ctx.fillRect(x+6, y+0, 1, 1);
+  ctx.fillRect(x+1, y+1, 1, 1);
+  ctx.fillRect(x+2, y+1, 1, 1);
+  ctx.fillRect(x+4, y+1, 1, 1);
+  ctx.fillRect(x+5, y+1, 1, 1);
+  ctx.fillRect(x+3, y+2, 1, 1);
+}
+
 // Procedural Loch-18 sign at baseline (cx, baseY). ~0.7x Aria height.
 function drawHoleSign(cx, baseY) {
   const bw = 62, bh = 23, postH = 16;
@@ -590,6 +607,40 @@ function drawHoleSign(cx, baseY) {
   const l1 = 'LOCH 18', l2 = 'PAR 3 · 142M';
   drawText3x5(l1, Math.round(cx - textWidth3x5(l1, 2)/2), by + 3,  2, '#1e4a1a');
   drawText3x5(l2, Math.round(cx - textWidth3x5(l2, 1)/2), by + 15, 1, '#2a1a0a');
+  // Small seagull logo top-right corner
+  drawSeagull(bx + bw - 10, by + 2);
+}
+
+// Animated ground bird (pigeon/crow silhouette) — hops + pecks on the fairway.
+function drawGroundBird(cx, baseY, t) {
+  // Hop: brief 2-frame rise every ~2.5s
+  const hopPhase = (t % 150) / 150;
+  const hopY = (hopPhase < 0.03) ? -2 : (hopPhase < 0.06 ? -3 : 0);
+  // Peck: head dips down every ~5s
+  const peckPhase = (t % 300) / 300;
+  const pecking = peckPhase > 0.92 && peckPhase < 0.97;
+  const headY = pecking ? 1 : 0;
+  // Wing flap mid-hop
+  const wingUp = hopY < 0;
+
+  const y = baseY + hopY;
+  // Body
+  ctx.fillStyle = '#2a2015';
+  ctx.fillRect(cx-2, y-2, 5, 3);
+  // Wing accent (flap up during hop)
+  ctx.fillStyle = '#4a3a24';
+  ctx.fillRect(cx-1, y-2 + (wingUp ? -1 : 0), 3, 1);
+  // Head
+  ctx.fillStyle = '#2a2015';
+  ctx.fillRect(cx+2, y-3+headY, 2, 2);
+  // Beak
+  ctx.fillStyle = '#c89050';
+  ctx.fillRect(cx+4, y-2+headY, 1, 1);
+  // Legs (stretch when hopping)
+  ctx.fillStyle = '#5a3a1e';
+  const legLen = (hopY === 0) ? 1 : 2;
+  ctx.fillRect(cx-1, y+1, 1, legLen);
+  ctx.fillRect(cx+1, y+1, 1, legLen);
 }
 
 // ---------- GOLF SCENE ----------
@@ -637,6 +688,9 @@ function drawGolfScene(t) {
   ctx.clip();
   drawDriftingClouds(t);
   ctx.restore();
+
+  // Ground bird on the left of the fairway (far from Aria's starting x)
+  drawGroundBird(145, 203, t);
 
   const aH = ariaHeightPx();
 
@@ -741,7 +795,7 @@ function drawBruno(x, y, t) {
   }
 }
 
-// ---------- DOOR SCENE ----------
+// ---------- DOOR SCENE (first-person POV, Aria not shown) ----------
 function drawDoorScene(t) {
   if (IMG.bg_door) {
     ctx.drawImage(IMG.bg_door, 0, 0);
@@ -749,21 +803,21 @@ function drawDoorScene(t) {
     ctx.fillStyle = C.wall1; ctx.fillRect(0, 0, W, GAME_H);
   }
 
-  const aH = ariaHeightPx();
-
-  // Doormat sprite in front of door — hidden once key is retrieved (flipped)
-  if (!state.f.keyFound) {
-    drawSpriteH(IMG.spr_doormat, 240, GAME_H - 1, Math.round(aH * 0.18));
+  // Large foreground doormat sprite — this is the first thing the player
+  // sees when standing in front of the door. Removed once key retrieved.
+  if (!state.f.keyFound && IMG.spr_doormat) {
+    const sw = Math.min(W - 40, Math.round(IMG.spr_doormat.width * 2.5));
+    const sh = Math.round(IMG.spr_doormat.height * 2.5);
+    ctx.drawImage(IMG.spr_doormat, Math.round((W - sw) / 2), GAME_H - sh, sw, sh);
   }
 
-  // Door open overlay (dark opening where the closed door was)
+  // Door open: dark rectangle where the door opening is.
   if (state.f.doorOpen) {
     ctx.fillStyle = '#1a0e05';
-    // Position approximates center door opening — adjust after bg regen if needed
-    ctx.fillRect(195, GAME_H - Math.round(aH * 1.3), 90, Math.round(aH * 1.3));
+    ctx.fillRect(170, 20, 170, 180);
   }
 
-  drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
+  // No Aria in this scene — it's a first-person view of the door.
 }
 
 // ---------- APARTMENT SCENE ----------
@@ -1072,6 +1126,7 @@ function updateBall() {
 // Started on first click (browsers block autoplay). M toggles mute.
 let audioCtx = null, musicStarted = false, nextNoteTime = 0, currentStep = 0;
 let currentTrack = 'chip';
+let _musicSilenced = false;
 
 const TRACKS = {
   chip: {
@@ -1150,6 +1205,26 @@ function playTone(freq, startTime, duration, type, gain) {
   osc.start(startTime);
   osc.stop(startTime + duration + 0.05);
 }
+function playCartBeep() {
+  if (!audioCtx) startMusic();
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  // Three quick high square beeps
+  for (let i = 0; i < 3; i++) {
+    const osc = audioCtx.createOscillator();
+    osc.type = 'square';
+    osc.frequency.value = 880 + (i * 40);
+    const g = audioCtx.createGain();
+    const start = t + i * 0.13;
+    g.gain.setValueAtTime(0, start);
+    g.gain.linearRampToValueAtTime(0.14, start + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.001, start + 0.11);
+    osc.connect(g).connect(audioCtx.destination);
+    osc.start(start);
+    osc.stop(start + 0.13);
+  }
+}
+
 function playKick(startTime) {
   const osc = audioCtx.createOscillator();
   osc.type = 'sine';
@@ -1173,11 +1248,23 @@ function playNoise(startTime, duration, gain, highpass) {
 }
 function scheduleMusic() {
   if (!audioCtx || audioCtx.state !== 'running') return;
+  // Door scene: silence. Just stop scheduling new notes; already-queued
+  // notes play out quickly (<0.1 s lookahead).
+  if (state.scene === 'door') {
+    _musicSilenced = true;
+    return;
+  }
+  // Resuming after silence: reset the schedule so we don't dump a burst.
+  if (_musicSilenced) {
+    _musicSilenced = false;
+    nextNoteTime = audioCtx.currentTime + 0.1;
+    currentStep = 0;
+  }
   // Pick track based on scene
   const desired = (state.scene === 'apartment') ? 'jazz' : 'chip';
   if (desired !== currentTrack) {
     currentTrack = desired;
-    currentStep = 0; // restart loop from downbeat
+    currentStep = 0;
   }
   const trk = TRACKS[currentTrack];
   const sec16 = 60 / trk.bpm / 4;
@@ -1319,19 +1406,24 @@ cvs.addEventListener('click', (ev) => {
     return;
   }
 
-  // Walk to clicked point (within game area)
-  if (p.y < GAME_H && p.y > 170) {
+  // Walk to clicked point (within game area) — not in first-person door scene
+  if (state.scene !== 'door' && p.y < GAME_H && p.y > 170) {
     state.aria.tx = clamp(p.x, 15, W-15);
-    state.aria.ty = clamp(p.y, 205, GAME_H);
+    state.aria.ty = clamp(p.y, 185, GAME_H);
     pendingAction = null;
   }
 });
 
 function walkToAndRun(hotspot) {
+  // Door scene is first-person — no walking, fire verb immediately.
+  if (state.scene === 'door') {
+    verbOn(hotspot);
+    return;
+  }
   const ax = hotspot.approachX !== undefined ? hotspot.approachX : (hotspot.rect[0]+hotspot.rect[2]/2);
   const ay = hotspot.approachY !== undefined ? hotspot.approachY : 186;
   state.aria.tx = clamp(ax, 15, W-15);
-  state.aria.ty = clamp(ay, 205, GAME_H);
+  state.aria.ty = clamp(ay, 185, GAME_H);
   pendingAction = { hotspot };
 }
 
