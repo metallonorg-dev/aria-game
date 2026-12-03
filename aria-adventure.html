@@ -4,6 +4,11 @@
   Erstellt von: BBI
 
   Änderungshistorie (jüngste zuerst):
+    2026-12-03  Scene 1: "LOCH 18"-Text wieder aufs Schild (grösseres Board 72x28,
+                LOCH 18 oben, PAR 3 · 142M unten, Möwe als kleines Logo unten rechts);
+                Bird 20 px runter (y=120); Bruno mit in den Baseline-Sort gezogen,
+                damit er vor dem Cart steht. UI: Inventar-Boxen dynamisch breit +
+                umbrechen auf zweite Zeile wenn sie sonst rechts rauslaufen würden.
     2026-12-03  Scene 1: Aria/Cart Z-Order-Sort; Ground-Bird 70 px höher (Himmel);
                 Bruno-Zunge entfernt; Ball verschwindet nach Chip (kein Fern-Ball);
                 Schild redesigned (grosses Möwen-Logo + "PAR 3", kein LOCH 18-Text);
@@ -243,7 +248,7 @@ function hotspotsGolf() {
     { id:'bruno', name:'Bruno',      rect:[170,180,55,30],  approachX:195, approachY:210 },
     { id:'ball',  name:'Golfball',   rect:[298,198,18,12],  approachX:300, approachY:210, hidden: state.f.ballInHole },
     { id:'flag',  name:'Fahne',      rect:[260,55,55,80],   approachX:280, approachY:210 },
-    { id:'sign',  name:'Schild',     rect:[39,169,62,41],   approachX:70,  approachY:210 },
+    { id:'sign',  name:'Schild',     rect:[34,164,72,44],   approachX:70,  approachY:210 },
     { id:'cart',  name:'Golfcart',   rect:[175,150,90,60],  approachX:220, approachY:210 },
     { id:'tree_l',name:'Eiche',      rect:[0,0,130,200],    approachX:50,  approachY:210 },
     { id:'tree_r',name:'Birke',      rect:[410,0,70,210],   approachX:430, approachY:210 },
@@ -641,9 +646,9 @@ function drawSeagull(x, y, s, color) {
       if (pat[r][c]) ctx.fillRect(x + c*s, y + r*s, s, s);
 }
 
-// Procedural Loch-18 sign at baseline (cx, baseY). Logo + small subtitle.
+// Procedural Loch-18 sign at baseline (cx, baseY). Logo + two text lines.
 function drawHoleSign(cx, baseY) {
-  const bw = 62, bh = 24, postH = 16;
+  const bw = 72, bh = 28, postH = 16;
   const bx = Math.round(cx - bw/2), by = baseY - postH - bh;
   ctx.fillStyle = '#5a3a1e'; // Pfosten
   ctx.fillRect(bx + 8,     by + bh, 3, postH);
@@ -651,11 +656,11 @@ function drawHoleSign(cx, baseY) {
   ctx.fillStyle = '#2a1a0a'; ctx.fillRect(bx, by, bw, bh); // Rahmen
   ctx.fillStyle = '#f4efe2'; ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
   ctx.fillStyle = '#d8d0bc'; ctx.fillRect(bx + 1, by + bh - 2, bw - 2, 1);
-  // Big seagull logo centered horizontally, upper half (21x9 pixels)
-  drawSeagull(Math.round(cx - 10), by + 3, 3, '#1e4a1a');
-  // Compact subtitle at bottom (PAR 3 only — fits at size 2)
-  const l = 'PAR 3';
-  drawText3x5(l, Math.round(cx - textWidth3x5(l, 1)/2), by + 16, 1, '#2a1a0a');
+  const l1 = 'LOCH 18', l2 = 'PAR 3 · 142M';
+  drawText3x5(l1, Math.round(cx - textWidth3x5(l1, 2)/2), by + 3,  2, '#1e4a1a');
+  drawText3x5(l2, Math.round(cx - textWidth3x5(l2, 1)/2), by + 15, 1, '#2a1a0a');
+  // Small seagull logo in bottom-right corner, clear of both text rows.
+  drawSeagull(bx + bw - 10, by + bh - 6, 1, '#2a1a0a');
 }
 
 // Animated ground bird (pigeon/crow silhouette) — hops + pecks on the fairway.
@@ -736,8 +741,8 @@ function drawGolfScene(t) {
   drawDriftingClouds(t);
   ctx.restore();
 
-  // Small bird — high in the sky, distant silhouette
-  drawGroundBird(90, 100, t);
+  // Small bird — in the mid-sky, distant silhouette
+  drawGroundBird(90, 120, t);
 
   const aH = ariaHeightPx();
 
@@ -753,10 +758,8 @@ function drawGolfScene(t) {
     drawRoundBall(305, 205, 3);
   }
 
-  drawBruno(195, 210, t);
-
-  // Cart ↔ Aria baseline sort: when Aria's feet are above the cart's
-  // baseline (y=208), she's visually behind the cart — draw her first.
+  // Cart ↔ Bruno ↔ Aria baseline sort (lower y = further back → drawn first).
+  // Cart baseline 208, Bruno at 210, Aria's y varies.
   const cartBaselineY = GAME_H - 2;
   const drawCart = () => {
     ctx.save();
@@ -764,13 +767,13 @@ function drawGolfScene(t) {
     drawSpriteH(IMG.spr_cart, 220, cartBaselineY, Math.round(aH * 1.1));
     ctx.restore();
   };
-  if (state.aria.y < cartBaselineY) {
-    drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
-    drawCart();
-  } else {
-    drawCart();
-    drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
-  }
+  const entities = [
+    { y: cartBaselineY, draw: drawCart },
+    { y: 210, draw: () => drawBruno(195, 210, t) },
+    { y: state.aria.y, draw: () => drawAria(state.aria.x, state.aria.y, state.aria.dir, t) },
+  ];
+  entities.sort((a, b) => a.y - b.y);
+  entities.forEach(e => e.draw());
 }
 
 // Drifting clouds: three soft procedural clouds on the upper sky band.
@@ -989,18 +992,40 @@ function drawUI() {
   ctx.fillStyle = C.ui_fg_dim;
   ctx.font = 'bold 11px monospace';
   ctx.fillText('INVENTAR:', 6, invY+12);
-  const invStartX = 90;
-  for (let i=0;i<state.inv.length;i++) {
-    const item = state.inv[i];
-    const x = invStartX + i*108;
-    const y = invY + 1;
-    const isSelected = state.activeItem === item.id;
-    const isHovered = state.hover && state.hover.kind==='inv' && state.hover.ref === item.id;
+  // Compute layout (dynamic widths, wraps to a second row) and stash for hitInv.
+  state.invLayout = inventoryLayout(invY);
+  for (const b of state.invLayout) {
+    const isSelected = state.activeItem === b.item.id;
+    const isHovered = state.hover && state.hover.kind==='inv' && state.hover.ref === b.item.id;
     ctx.fillStyle = isSelected ? C.ui_active : (isHovered ? C.ui_hover : C.ui_fg_dim);
-    ctx.fillRect(x, y, 105, 13);
+    ctx.fillRect(b.x, b.y, b.w, b.h);
     ctx.fillStyle = isSelected ? C.white : C.ui_bg;
-    ctx.fillText(item.name, x+5, y+10);
+    ctx.fillText(b.item.name, b.x + 6, b.y + 10);
   }
+}
+
+// Layout engine for the inventory row. Boxes grow to fit their label and
+// wrap onto a second row when they would overflow the canvas width.
+function inventoryLayout(invY) {
+  if (!state.inv.length) return [];
+  ctx.font = 'bold 11px monospace';
+  const startX = 90;
+  const rowH = 15;
+  const boxH = 13;
+  const right = W - 6;
+  const boxes = [];
+  let x = startX, y = invY + 1;
+  for (const item of state.inv) {
+    const textW = Math.ceil(ctx.measureText(item.name).width);
+    const bw = textW + 12;
+    if (x + bw > right && x > startX) {
+      x = 6;
+      y += rowH;
+    }
+    boxes.push({ item, x, y, w: bw, h: boxH });
+    x += bw + 3;
+  }
+  return boxes;
 }
 
 function buildCommandLine() {
@@ -1363,12 +1388,9 @@ function hitVerb(x, y) {
   return VERBS[i];
 }
 function hitInv(x, y) {
-  const invY = UI_TOP + 45;
-  if (y < invY + 1 || y >= invY + 14) return null;
-  const invStartX = 90;
-  for (let i=0;i<state.inv.length;i++) {
-    const ix = invStartX + i*108;
-    if (x >= ix && x < ix + 105) return state.inv[i].id;
+  const layout = state.invLayout || [];
+  for (const b of layout) {
+    if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return b.item.id;
   }
   return null;
 }
