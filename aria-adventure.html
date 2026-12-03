@@ -174,7 +174,7 @@ const state = {
   verb: DEFAULT_VERB,
   activeItem: null,
   hover: null,
-  aria: { x: 240, y: 205, tx: 240, ty: 205, dir: 1, walkFrame: 0, swinging: 0, inPajamas:false, sleeping:false, hidden:false },
+  aria: { x: 240, y: 210, tx: 240, ty: 210, dir: 1, walkFrame: 0, swinging: 0, inPajamas:false, sleeping:false, hidden:false },
   inv: [],
   speech: null,
   fade: 0,
@@ -321,7 +321,7 @@ function useItemOn(itemId, targetId) {
       fadeTo(1, () => {
         state.scene = 'apartment';
         state.phase = 'enter';
-        state.aria.x = 30; state.aria.y = 205; state.aria.tx = 90; state.aria.ty = 205; state.aria.dir = 1;
+        state.aria.x = 30; state.aria.y = 210; state.aria.tx = 90; state.aria.ty = 210; state.aria.dir = 1;
         say('Zuhause. Was für eine Runde.', 2400);
         fadeTo(0);
       });
@@ -408,7 +408,7 @@ function swingAndChipIn() {
     fadeTo(1, () => {
       state.scene = 'door';
       state.phase = 'enter';
-      state.aria.x = 30; state.aria.y = 205; state.aria.tx = 90; state.aria.ty = 205; state.aria.dir = 1;
+      state.aria.x = 30; state.aria.y = 210; state.aria.tx = 90; state.aria.ty = 210; state.aria.dir = 1;
       say('Vierter Stock. Wo ist mein Schlüssel?', 2400);
       fadeTo(0);
     });
@@ -575,14 +575,7 @@ function drawGolfScene(t) {
     ctx.fillRect(ball.x-3, ball.y-3, 6, 6);
   }
 
-  // Reinforce the painted red flag with a small red overlay
-  // (flag position in bg_golf: roughly right-of-centre at ~x=355, y=140)
-  ctx.fillStyle = '#e63946';
-  ctx.fillRect(357, 135, 14, 8);
-  ctx.fillStyle = '#a81e2a';
-  ctx.fillRect(357, 142, 14, 1);
-
-  drawBruno(145, 205, t);
+  drawBruno(145, 210, t);
   drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
 }
 
@@ -1019,7 +1012,7 @@ cvs.addEventListener('click', (ev) => {
   if (state.scene === 'title') {
     state.scene = 'golf';
     state.phase = 'enter';
-    state.aria.x = 30; state.aria.y = 205; state.aria.tx = 90; state.aria.ty = 205; state.aria.dir = 1;
+    state.aria.x = 30; state.aria.y = 210; state.aria.tx = 90; state.aria.ty = 210; state.aria.dir = 1;
     say('Loch 18. Letzter Schlag für heute.', 2400);
     return;
   }
@@ -1054,7 +1047,7 @@ cvs.addEventListener('click', (ev) => {
   // Walk to clicked point (within game area)
   if (p.y < GAME_H && p.y > 170) {
     state.aria.tx = clamp(p.x, 15, W-15);
-    state.aria.ty = clamp(p.y, 200, GAME_H-3);
+    state.aria.ty = clamp(p.y, 205, GAME_H);
     pendingAction = null;
   }
 });
@@ -1063,7 +1056,7 @@ function walkToAndRun(hotspot) {
   const ax = hotspot.approachX !== undefined ? hotspot.approachX : (hotspot.rect[0]+hotspot.rect[2]/2);
   const ay = hotspot.approachY !== undefined ? hotspot.approachY : 186;
   state.aria.tx = clamp(ax, 15, W-15);
-  state.aria.ty = clamp(ay, 200, GAME_H-3);
+  state.aria.ty = clamp(ay, 205, GAME_H);
   pendingAction = { hotspot };
 }
 
@@ -1080,7 +1073,7 @@ function resetGame() {
   state.phase = 'enter';
   state.verb = DEFAULT_VERB;
   state.activeItem = null;
-  state.aria = { x: 240, y: 205, tx: 240, ty: 205, dir: 1, walkFrame: 0, swinging: 0, inPajamas:false, sleeping:false, hidden:false };
+  state.aria = { x: 240, y: 210, tx: 240, ty: 210, dir: 1, walkFrame: 0, swinging: 0, inPajamas:false, sleeping:false, hidden:false };
   state.inv = [];
   state.speech = null;
   state.fade = 0; state.fadeTarget = 0; state.fadeCb = null;
