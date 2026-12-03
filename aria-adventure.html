@@ -110,7 +110,7 @@ const ASSET_FILES = [
   'scr_title', 'scr_end',
   'spr_aria_idle_r', 'spr_aria_swing', 'spr_aria_sleep',
   'spr_bruno_idle',
-  'spr_bag',
+  'spr_bag', 'spr_sign', 'spr_cart', 'spr_doormat',
 ];
 const IMG = {};
 let assetsLoaded = 0;
@@ -212,45 +212,45 @@ function fadeTo(target, cb) {
 // Each hotspot: { id, name, rect:[x,y,w,h], approachX, approachY?, hidden? }
 
 function hotspotsGolf() {
-  // Rects reflect the 480x210 painted bg_golf + overlaid bag/ball sprites.
+  // Measured against 480x210 bg_golf (open scene) + the sprites we draw.
   const hs = [
-    { id:'bag',   name:'Golftasche', rect:[115,140,60,70],  approachX:160, approachY:210, hidden: state.f.clubTaken },
-    { id:'bruno', name:'Bruno',      rect:[130,185,60,30],  approachX:160, approachY:210 },
-    { id:'ball',  name:'Golfball',   rect:[297,198,18,15],  approachX:300, approachY:210, hidden: state.f.ballInHole },
-    { id:'flag',  name:'Fahne',      rect:[370,130,40,60],  approachX:360, approachY:210 },
-    { id:'sign',  name:'Schild',     rect:[0,135,120,75],   approachX:115, approachY:210 },
-    { id:'cart',  name:'Golfcart',   rect:[170,140,130,70], approachX:220, approachY:210 },
-    { id:'tree_l',name:'Eiche',      rect:[0,0,90,135],     approachX:40,  approachY:210 },
-    { id:'tree_r',name:'Birke',      rect:[400,0,80,210],   approachX:430, approachY:210 },
-    { id:'distant',name:'Baumreihe in der Ferne', rect:[90,80,310,55], approachX:240, approachY:210 },
-    { id:'sky',   name:'Himmel',     rect:[90,0,310,80],    approachX:240, approachY:210 },
+    { id:'bag',   name:'Golftasche', rect:[135,178,30,32],  approachX:155, approachY:210, hidden: state.f.clubTaken },
+    { id:'bruno', name:'Bruno',      rect:[170,180,55,30],  approachX:195, approachY:210 },
+    { id:'ball',  name:'Golfball',   rect:[298,198,18,12],  approachX:300, approachY:210, hidden: state.f.ballInHole },
+    { id:'flag',  name:'Fahne',      rect:[260,55,55,80],   approachX:280, approachY:210 },
+    { id:'sign',  name:'Schild',     rect:[45,170,55,40],   approachX:70,  approachY:210 },
+    { id:'cart',  name:'Golfcart',   rect:[175,150,90,60],  approachX:220, approachY:210 },
+    { id:'tree_l',name:'Eiche',      rect:[0,0,130,200],    approachX:50,  approachY:210 },
+    { id:'tree_r',name:'Birke',      rect:[410,0,70,210],   approachX:430, approachY:210 },
+    { id:'distant',name:'Baumreihe in der Ferne', rect:[130,90,130,60], approachX:200, approachY:210 },
+    { id:'sky',   name:'Himmel',     rect:[130,0,260,90],   approachX:240, approachY:210 },
   ];
   return hs.filter(h => !h.hidden);
 }
 
 function hotspotsDoor() {
+  // Measured against 480x210 bg_door.
   return [
-    { id:'door',    name:'Wohnungstür',   rect:[192,45,96,144],  approachX:237, approachY:183 },
-    { id:'doormat', name:'Fußmatte',      rect:[174,183,132,18], approachX:240, approachY:192, hidden: state.f.keyFound },
-    { id:'bell',    name:'Klingel',       rect:[294,99,15,15],   approachX:285, approachY:183 },
-    { id:'note',    name:'Zettel',        rect:[201,72,27,21],   approachX:225, approachY:183 },
-    { id:'stairs',  name:'Treppe',        rect:[0,150,105,60],   approachX:75,  approachY:186 },
-    { id:'window',  name:'Fenster',       rect:[330,30,129,132], approachX:390, approachY:183 },
-    { id:'floor',   name:'Flur',          rect:[0,204,W,6],      approachX:240, approachY:192 },
+    { id:'door',    name:'Wohnungstür',   rect:[170,20,170,190], approachX:255, approachY:210 },
+    { id:'doormat', name:'Fußmatte',      rect:[200,198,80,12],  approachX:240, approachY:210, hidden: state.f.keyFound },
+    { id:'bell',    name:'Klingel',       rect:[130,70,20,20],   approachX:150, approachY:210 },
+    { id:'note',    name:'Zettel',        rect:[220,40,70,55],   approachX:250, approachY:210 },
+    { id:'stairs',  name:'Treppe',        rect:[0,95,85,115],    approachX:50,  approachY:210 },
+    { id:'window',  name:'Fenster',       rect:[380,10,100,165], approachX:420, approachY:210 },
+    { id:'floor',   name:'Flur',          rect:[0,200,W,10],     approachX:240, approachY:210 },
   ].filter(h => !h.hidden);
 }
 
 function hotspotsApt() {
+  // Measured against 480x210 bg_apartment.
   return [
-    { id:'switch',   name:'Lichtschalter', rect:[5,87,15,21],    approachX:36,  approachY:210 },
-    { id:'window',   name:'Fenster',       rect:[0,15,120,140],  approachX:60,  approachY:210 },
-    { id:'poster',   name:'Poster',        rect:[20,10,120,100], approachX:90,  approachY:210 },
-    { id:'board',    name:'Sammelboard',   rect:[150,0,170,140], approachX:220, approachY:210 },
-    { id:'plant',    name:'Monstera',      rect:[400,80,80,130], approachX:410, approachY:210 },
-    { id:'closet',   name:'Kleiderschrank',rect:[320,20,90,120], approachX:340, approachY:210 },
-    { id:'bed',      name:'Bett',          rect:[240,150,220,60],approachX:330, approachY:210 },
-    { id:'mat',      name:'Putting-Matte', rect:[10,175,160,30], approachX:80,  approachY:210 },
-    { id:'ballMat',  name:'Golfball',      rect:[90,180,14,10],  approachX:100, approachY:210,
+    { id:'switch',   name:'Lichtschalter', rect:[48,138,16,18],  approachX:70,  approachY:210 },
+    { id:'window',   name:'Fenster',       rect:[0,20,105,145],  approachX:60,  approachY:210 },
+    { id:'poster',   name:'Poster',        rect:[115,10,120,105],approachX:170, approachY:210 },
+    { id:'board',    name:'Sammelboard',   rect:[240,0,100,85],  approachX:290, approachY:210 },
+    { id:'closet',   name:'Kleiderschrank',rect:[395,10,85,200], approachX:400, approachY:210 },
+    { id:'bed',      name:'Bett',          rect:[215,110,180,95],approachX:305, approachY:210 },
+    { id:'ballMat',  name:'Golfball',      rect:[115,195,16,12], approachX:125, approachY:210,
       hidden: state.f.ballOnBoard || state.inv.find(i=>i.id==='ball') !== undefined },
   ].filter(h => !h.hidden);
 }
@@ -570,22 +570,44 @@ function drawRoundBall(bx, by, r) {
   }
 }
 
+// Aria reference height in render pixels (sprite height * SPRITE_SCALE)
+function ariaHeightPx() {
+  const ariaNat = IMG.spr_aria_idle_r ? IMG.spr_aria_idle_r.height : 90;
+  return Math.round(ariaNat * SPRITE_SCALE); // ~54 px
+}
+// Helper: draw a sprite at (x, baselineY) at given rendered height,
+// width proportional to preserve aspect. baselineY = feet/base line.
+function drawSpriteH(img, cx, baselineY, renderH) {
+  if (!img) return;
+  const sh = Math.round(renderH);
+  const sw = Math.round(img.width * sh / img.height);
+  ctx.drawImage(img, Math.round(cx - sw/2), baselineY - sh, sw, sh);
+}
+
 function drawGolfScene(t) {
   if (IMG.bg_golf) {
-    // bg is 480x210 now — exactly the visible scene area.
     ctx.drawImage(IMG.bg_golf, 0, 0);
   } else {
     ctx.fillStyle = C.grass2; ctx.fillRect(0, 0, W, GAME_H);
   }
 
-  // Golf bag: sprite drawn between sign (left-corner) and cart (center).
-  if (!state.f.clubTaken && IMG.spr_bag) {
-    const sw = Math.round(IMG.spr_bag.width * SPRITE_SCALE);
-    const sh = Math.round(IMG.spr_bag.height * SPRITE_SCALE);
-    ctx.drawImage(IMG.spr_bag, 120, GAME_H - sh, sw, sh);
+  // Animated drifting clouds (procedural overlay)
+  drawDriftingClouds(t);
+
+  const aH = ariaHeightPx();
+
+  // Info sign — ~70% Aria height, positioned left
+  drawSpriteH(IMG.spr_sign, 70, GAME_H - 2, Math.round(aH * 0.75));
+
+  // Golf cart — ~110% Aria height, positioned mid-right
+  drawSpriteH(IMG.spr_cart, 220, GAME_H - 2, Math.round(aH * 1.1));
+
+  // Golf bag — ~55% Aria height (bag ~90cm vs Aria ~165cm)
+  if (!state.f.clubTaken) {
+    drawSpriteH(IMG.spr_bag, 150, GAME_H - 2, Math.round(aH * 0.55));
   }
 
-  // Ball on fairway: round procedural ball, right of the sign.
+  // Ball on fairway — right of the sign, standing on ground
   if (!state.f.ballInHole && !_ball.flying) {
     drawRoundBall(305, 205, 3);
   }
@@ -601,8 +623,23 @@ function drawGolfScene(t) {
     drawRoundBall(402, 138, 1);
   }
 
-  drawBruno(160, 210, t);
+  drawBruno(195, 210, t);
   drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
+}
+
+// Drifting clouds: three soft procedural clouds on the upper sky band.
+function drawDriftingClouds(t) {
+  // Preserve the painted sky by using semi-transparent white clouds
+  const yband = [18, 32, 44];
+  for (let i=0; i<3; i++) {
+    const baseX = (t * (0.15 + i*0.05)) + i * 170;
+    const x = Math.round(((baseX % (W + 80)) - 40));
+    const y = yband[i];
+    ctx.fillStyle = `rgba(255,255,255,${0.55 + i*0.1})`;
+    ctx.fillRect(x,   y+2, 30, 6);
+    ctx.fillRect(x+4, y,   22, 10);
+    ctx.fillRect(x+10,y-3, 12, 12);
+  }
 }
 
 let _ball = { x: 305, y: 205, flying: false, startT: 0 };
@@ -634,11 +671,19 @@ function drawTree(cx, baseY) {
 function drawBruno(x, y, t) {
   const sp = IMG.spr_bruno_idle;
   if (sp) {
-    const sw = Math.round(sp.width * SPRITE_SCALE);
-    const sh = Math.round(sp.height * SPRITE_SCALE);
+    // Panting breathing — slight scale-Y wobble so the body gently rises/falls.
+    const breathe = 1 + 0.03 * Math.sin(t * 0.18);
+    const scale = SPRITE_SCALE * 0.55; // Bruno sits smaller than Aria stands
+    const sw = Math.round(sp.width * scale);
+    const sh = Math.round(sp.height * scale * breathe);
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.fillRect(x-Math.round(sw/2), y, sw, 2);
     ctx.drawImage(sp, Math.round(x - sw/2), y - sh, sw, sh);
+    // Little pink tongue flashing (panting)
+    if (Math.floor(t / 14) % 2 === 0) {
+      ctx.fillStyle = '#e05a7a';
+      ctx.fillRect(x + Math.round(sw*0.42), y - Math.round(sh*0.55), 2, 2);
+    }
   }
   if (state.f.brunoBark > state.t) {
     ctx.fillStyle = C.ui_fg;
@@ -655,10 +700,18 @@ function drawDoorScene(t) {
     ctx.fillStyle = C.wall1; ctx.fillRect(0, 0, W, GAME_H);
   }
 
-  // Door open overlay (dark opening where the closed door was in the bg)
+  const aH = ariaHeightPx();
+
+  // Doormat sprite in front of door — hidden once key is retrieved (flipped)
+  if (!state.f.keyFound) {
+    drawSpriteH(IMG.spr_doormat, 240, GAME_H - 1, Math.round(aH * 0.18));
+  }
+
+  // Door open overlay (dark opening where the closed door was)
   if (state.f.doorOpen) {
     ctx.fillStyle = '#1a0e05';
-    ctx.fillRect(192, 45, 96, 144);
+    // Position approximates center door opening — adjust after bg regen if needed
+    ctx.fillRect(195, GAME_H - Math.round(aH * 1.3), 90, Math.round(aH * 1.3));
   }
 
   drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
@@ -674,51 +727,51 @@ function drawAptScene(t) {
     ctx.fillStyle = C.wall1; ctx.fillRect(0, 0, W, GAME_H);
   }
 
-  // Sunset warm tint (bg is daylight; tint toward orange, then blue)
+  // Sunset warm tint (daylight bg → orange → blue night)
   if (night > 0.1) {
     ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
     if (night < 0.7) {
-      ctx.globalCompositeOperation = 'multiply';
-      const a = (night - 0.1) * 0.35;
-      ctx.fillStyle = `rgba(255,170,100,${a})`;
-      ctx.fillRect(0, 0, W, GAME_H);
+      ctx.fillStyle = `rgba(255,170,100,${(night - 0.1) * 0.35})`;
     } else {
-      ctx.globalCompositeOperation = 'multiply';
-      const a = Math.min(0.7, (night - 0.5) * 0.9);
-      ctx.fillStyle = `rgba(40,55,110,${a})`;
-      ctx.fillRect(0, 0, W, GAME_H);
+      ctx.fillStyle = `rgba(40,55,110,${Math.min(0.7, (night - 0.5) * 0.9)})`;
     }
+    ctx.fillRect(0, 0, W, GAME_H);
     ctx.restore();
   }
 
-  // Lamp warm glow when on
+  // Warm glow near light switch when lamp on
   if (state.f.lightOn) {
     ctx.fillStyle = 'rgba(255, 224, 96, 0.22)';
-    ctx.fillRect(195, 162, 90, 48);
+    ctx.fillRect(0, 130, 160, 80);
   }
 
-  // 18th ball placed on board (bg shows 17; add the last one roughly at the empty slot)
+  // Small golf ball on the floor left of the bed (invisible if picked up)
+  if (!state.f.ballOnBoard && !state.inv.find(i=>i.id==='ball')) {
+    drawRoundBall(123, 202, 3);
+  }
+
+  // 18th ball placed on board — approximate slot at bottom-right of grid
   if (state.f.ballOnBoard) {
-    ctx.fillStyle = C.ball;
-    ctx.fillRect(305, 117, 10, 10);
-    ctx.fillStyle = C.ball_shadow;
-    ctx.fillRect(305, 125, 10, 2);
+    drawRoundBall(322, 72, 5);
   }
 
   if (!state.aria.sleeping) drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
 
-  // Sleeping Aria on bed (drawn on top of bg)
+  // Sleeping Aria on bed
   if (state.aria.sleeping && IMG.spr_aria_sleep) {
-    ctx.drawImage(IMG.spr_aria_sleep, 340, 150);
+    const sh = Math.round(IMG.spr_aria_sleep.height * SPRITE_SCALE);
+    const sw = Math.round(IMG.spr_aria_sleep.width * SPRITE_SCALE);
+    ctx.drawImage(IMG.spr_aria_sleep, 250, GAME_H - sh - 20, sw, sh);
     const zT = state.t - state.f.sleepStarted;
-    const zy = 141 - (zT*0.4)%21;
+    const zy = 150 - (zT*0.4)%21;
     ctx.fillStyle = C.frame;
     ctx.font = 'bold 14px monospace';
-    ctx.fillText('z', 390, zy);
-    ctx.fillText('Z', 402, zy-10);
+    ctx.fillText('z', 320, zy);
+    ctx.fillText('Z', 332, zy-10);
   }
 
-  // Darkness overlay at night (if lamp off)
+  // Darkness overlay at night if lamp off
   if (night > 0.6 && !state.f.lightOn) {
     const a = Math.min(0.55, (night-0.6)/0.4 * 0.55);
     ctx.fillStyle = `rgba(10,14,30,${a})`;
@@ -964,43 +1017,77 @@ function updateBall() {
   }
 }
 
-// ---------- MUSIC (Web Audio, procedural chiptune) ----------
-// 4-bar loop in A minor over Am-F-C-G, 118 BPM. Square-wave lead, triangle
-// bass, kick + hat drums. Scheduled via AudioContext currentTime (no
-// setInterval — that was suspected cause of the old Firefox bug per memory).
-// Started on the first click (browsers block autoplay); M key toggles.
+// ---------- MUSIC (Web Audio procedural, scene-aware) ----------
+// Two tracks: 'chip' (Am-F-C-G chiptune, outdoor/title/door) and
+// 'jazz' (slower swing, apartment). Scheduled via AudioContext currentTime.
+// Started on first click (browsers block autoplay). M toggles mute.
 let audioCtx = null, musicStarted = false, nextNoteTime = 0, currentStep = 0;
-const BPM = 118;
-const SEC_PER_16TH = 60 / BPM / 4;
-const LOOP_STEPS = 64; // 4 bars x 16 sixteenths
+let currentTrack = 'chip';
 
-// Hz tables — null = rest
-const BASS = [
-  // Am (A2=110)                              . . . .   . . . .   . . . .   . . . .
-  110, 0, 0, 0,  110, 0, 0, 0,  110, 0, 0, 0,  110, 0, 165, 0,
-  // F  (F2≈87.31)
-  87.31, 0, 0, 0,  87.31, 0, 0, 0,  87.31, 0, 0, 0,  87.31, 0, 130.81, 0,
-  // C  (C3≈130.81)
-  130.81, 0, 0, 0,  130.81, 0, 0, 0,  130.81, 0, 0, 0,  130.81, 0, 98, 0,
-  // G  (G2=98)
-  98, 0, 0, 0,  98, 0, 0, 0,  98, 0, 0, 0,  98, 0, 110, 0,
-];
-const LEAD = [
-  // Am: catchy arpeggio A C E
-  440, 0, 523, 0,  659, 0, 0, 659,  587, 0, 523, 0,  440, 0, 0, 0,
-  // F: lift A C F
-  440, 0, 523, 0,  698, 0, 0, 698,  587, 0, 523, 0,  440, 0, 0, 0,
-  // C: shine C E G
-  523, 0, 659, 0,  784, 0, 0, 784,  659, 0, 587, 0,  523, 0, 0, 0,
-  // G: tail back home
-  494, 0, 587, 0,  698, 0, 0, 587,  494, 0, 440, 0,  392, 0, 0, 0,
-];
-const KICK  = [1,0,0,0, 1,0,0,1, 1,0,0,0, 0,0,1,0,  1,0,0,0, 1,0,0,1, 1,0,0,0, 0,0,1,0,
-               1,0,0,0, 1,0,0,1, 1,0,0,0, 0,0,1,0,  1,0,0,0, 1,0,0,1, 1,0,0,0, 0,0,1,0];
-const HAT   = [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0,  0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0,
-               0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0,  0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0];
-const SNARE = [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0,  0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0,
-               0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0,  0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0];
+const TRACKS = {
+  chip: {
+    bpm: 118,
+    loop: 64, // 4 bars x 16 sixteenths
+    bass: [
+      110, 0, 0, 0,  110, 0, 0, 0,  110, 0, 0, 0,  110, 0, 165, 0,
+      87.31, 0, 0, 0,  87.31, 0, 0, 0,  87.31, 0, 0, 0,  87.31, 0, 130.81, 0,
+      130.81, 0, 0, 0,  130.81, 0, 0, 0,  130.81, 0, 0, 0,  130.81, 0, 98, 0,
+      98, 0, 0, 0,  98, 0, 0, 0,  98, 0, 0, 0,  98, 0, 110, 0,
+    ],
+    lead: [
+      440, 0, 523, 0,  659, 0, 0, 659,  587, 0, 523, 0,  440, 0, 0, 0,
+      440, 0, 523, 0,  698, 0, 0, 698,  587, 0, 523, 0,  440, 0, 0, 0,
+      523, 0, 659, 0,  784, 0, 0, 784,  659, 0, 587, 0,  523, 0, 0, 0,
+      494, 0, 587, 0,  698, 0, 0, 587,  494, 0, 440, 0,  392, 0, 0, 0,
+    ],
+    kick:  [1,0,0,0, 1,0,0,1, 1,0,0,0, 0,0,1,0,  1,0,0,0, 1,0,0,1, 1,0,0,0, 0,0,1,0,
+            1,0,0,0, 1,0,0,1, 1,0,0,0, 0,0,1,0,  1,0,0,0, 1,0,0,1, 1,0,0,0, 0,0,1,0],
+    hat:   [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0,  0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0,
+            0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0,  0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+    snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0,  0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0,
+            0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0,  0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+    leadGain: 0.055, bassGain: 0.14,
+    leadWave: 'square', bassWave: 'triangle',
+  },
+  // Jazz: slow swing-ish in D minor, 92 BPM, walking bass, smoother lead
+  // (using sawtooth for a mellower tone than square).
+  jazz: {
+    bpm: 92,
+    loop: 64,
+    // Walking bass over Dm7 - G7 - Cmaj7 - A7 (ii-V-I-VI in C major / rel. Am)
+    // Notes on every quarter + passing note on the &-of-4
+    bass: [
+      // Dm7: D-F-A-D walking
+      146.83, 0, 0, 0,  174.61, 0, 0, 0,  220, 0, 0, 0,  146.83, 0, 164.81, 0,
+      // G7: G-B-D-F walking
+      98, 0, 0, 0,  123.47, 0, 0, 0,  146.83, 0, 0, 0,  174.61, 0, 174.61, 0,
+      // Cmaj7: C-E-G-C walking
+      130.81, 0, 0, 0,  164.81, 0, 0, 0,  196, 0, 0, 0,  130.81, 0, 146.83, 0,
+      // A7: A-C#-E-G walking
+      110, 0, 0, 0,  138.59, 0, 0, 0,  164.81, 0, 0, 0,  196, 0, 146.83, 0,
+    ],
+    // Melodic phrases — colored with chord tones and 9ths
+    lead: [
+      // over Dm7: F A C E (arpeggio) then settle on F
+      349.23, 0, 0, 440,  0, 523, 0, 659,  0, 0, 587, 0,  523, 0, 0, 0,
+      // over G7: B D F A  -> resolve to Cmaj
+      493.88, 0, 587, 0,  698, 0, 0, 880,  783.99, 0, 0, 659,  0, 0, 0, 0,
+      // over Cmaj7: C E G B — playful
+      523, 0, 0, 659,  0, 784, 0, 987.77,  880, 0, 0, 784,  659, 0, 0, 0,
+      // over A7: C# E G  — tension
+      554.37, 0, 0, 659,  784, 0, 0, 659,  587, 0, 554.37, 0,  440, 0, 0, 0,
+    ],
+    // Jazz brushes: subtle kick on 1 and 3, ride-cymbal on 2+4 and 8ths swing
+    kick:  [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0,  1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0,
+            1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0,  1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+    hat:   [0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,0,1,  0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,0,1,
+            0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,0,1,  0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,0,1],
+    snare: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0,  0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0,
+            0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0,  0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+    leadGain: 0.045, bassGain: 0.11,
+    leadWave: 'sawtooth', bassWave: 'triangle',
+  },
+};
 
 function playTone(freq, startTime, duration, type, gain) {
   const osc = audioCtx.createOscillator();
@@ -1037,15 +1124,23 @@ function playNoise(startTime, duration, gain, highpass) {
 }
 function scheduleMusic() {
   if (!audioCtx || audioCtx.state !== 'running') return;
+  // Pick track based on scene
+  const desired = (state.scene === 'apartment') ? 'jazz' : 'chip';
+  if (desired !== currentTrack) {
+    currentTrack = desired;
+    currentStep = 0; // restart loop from downbeat
+  }
+  const trk = TRACKS[currentTrack];
+  const sec16 = 60 / trk.bpm / 4;
   const lookAhead = 0.1;
   while (nextNoteTime < audioCtx.currentTime + lookAhead) {
-    const step = currentStep % LOOP_STEPS;
-    const b = BASS[step]; if (b) playTone(b, nextNoteTime, 0.22, 'triangle', 0.14);
-    const l = LEAD[step]; if (l) playTone(l, nextNoteTime, 0.18, 'square',   0.055);
-    if (KICK[step])  playKick(nextNoteTime);
-    if (HAT[step])   playNoise(nextNoteTime, 0.035, 0.05, 6000);
-    if (SNARE[step]) playNoise(nextNoteTime, 0.09,  0.09, 1800);
-    nextNoteTime += SEC_PER_16TH;
+    const step = currentStep % trk.loop;
+    const b = trk.bass[step]; if (b) playTone(b, nextNoteTime, 0.28, trk.bassWave, trk.bassGain);
+    const l = trk.lead[step]; if (l) playTone(l, nextNoteTime, 0.22, trk.leadWave, trk.leadGain);
+    if (trk.kick[step])  playKick(nextNoteTime);
+    if (trk.hat[step])   playNoise(nextNoteTime, 0.045, 0.05, 6000);
+    if (trk.snare[step]) playNoise(nextNoteTime, 0.09,  0.09, 1800);
+    nextNoteTime += sec16;
     currentStep++;
   }
 }
