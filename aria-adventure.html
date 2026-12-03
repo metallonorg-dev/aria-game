@@ -4,6 +4,15 @@
   Erstellt von: BBI
 
   Änderungshistorie (jüngste zuerst):
+    2026-12-03  Scene 1: Aria/Cart Z-Order-Sort; Ground-Bird 70 px höher (Himmel);
+                Bruno-Zunge entfernt; Ball verschwindet nach Chip (kein Fern-Ball);
+                Schild redesigned (grosses Möwen-Logo + "PAR 3", kein LOCH 18-Text);
+                Chip-In legt Ball "mit vielen guten Erinnerungen" ins Inventar.
+                Scene 2: SCENE_SCALE-Dict pro Szene (noch 0.6, bump auf 1.0 wenn
+                neue wide-shot bgs); Sprechblase nutzt ariaHeightPx(); schwarze
+                Tür-Öffnung-Box entfernt; Flyer-Hotspot über Tür priorisiert.
+                Scene 3: Board-Verben Anschauen/Nehmen/Öffnen -> holzdesignberlin.de;
+                Schrank öffnet nach Board statt immer abzulehnen.
     2026-12-03  Szene 2 strikter Spec: wide-shot bg_door (Komposit: generierte
                 Nahaufnahme auf 1/3 skaliert und auf cremefarbenen Wand-Canvas
                 gesetzt; Türhöhe 75 px, Ratio door/Aria = 1.39, verifiziert).
@@ -246,11 +255,13 @@ function hotspotsGolf() {
 
 function hotspotsDoor() {
   // Measured against composited 480x210 bg_door: door at x=160..320, y=135..205.
+  // Order matters: smaller hotspots sitting on top of the door (note, doormat)
+  // come FIRST so they win hit-testing over the door rect.
   return [
-    { id:'door',    name:'Wohnungstür',   rect:[160,135,160,70], approachX:240, approachY:210 },
+    { id:'note',    name:'Flyer',         rect:[180,148,24,24],  approachX:200, approachY:210 },
     { id:'doormat', name:'Fußmatte',      rect:[219,200,42,8],   approachX:240, approachY:210, hidden: state.f.keyFound },
     { id:'bell',    name:'Klingel',       rect:[324,165,12,12],  approachX:330, approachY:210 },
-    { id:'note',    name:'Flyer',         rect:[180,148,24,24],  approachX:200, approachY:210 },
+    { id:'door',    name:'Wohnungstür',   rect:[160,135,160,70], approachX:240, approachY:210 },
     { id:'stairs',  name:'Treppe',        rect:[95,170,70,40],   approachX:130, approachY:210 },
     { id:'window',  name:'Fenster',       rect:[335,145,65,55],  approachX:390, approachY:210 },
     { id:'floor',   name:'Flur',          rect:[0,195,W,15],     approachX:240, approachY:210 },
@@ -305,7 +316,7 @@ const LOOK = {
   bed:     'Mein Bett. Verführerisch gemütlich.',
   lamp:    'IKEA-Lampe. Standard.',
   mat:     'Putting-Matte. Jeden Tag 10 Minuten.',
-  ballMat: 'Mein Turnierball. Souvenir Nummer 18.',
+  ballMat: 'Ein alter Trainingsball. Hat schon viel gesehen.',
 };
 
 // --- Verb handling ---
@@ -420,7 +431,8 @@ function swingAndChipIn() {
   setTimeout(() => {
     state.f.ballInHole = true;
     state.f.brunoBark = state.t + 120;
-    say('CHIP-IN!! Birdie auf Loch 18!!', 2600);
+    state.inv.push({ id:'ball', name:'Ball mit echt vielen guten Erinnerungen' });
+    say('CHIP-IN!! Birdie auf Loch 18!! Den Ball nehm ich mit.', 2600);
   }, 900);
   setTimeout(() => {
     say('Bruno! Siehst du das? Ab nach Hause.', 2600);
@@ -487,6 +499,10 @@ function aptVerb(v, id) {
     say(LOOK.switch); return;
   }
   if (id === 'board') {
+    if (v === 'Anschauen' || v === 'Nehmen' || v === 'Öffnen') {
+      say('www.holzdesignberlin.de, gute Berliner Handarbeit.', 2800);
+      return;
+    }
     if (v === 'Benutzen') {
       if (state.inv.find(i=>i.id==='ball')) {
         if (!state.f.ballOnBoard) {
@@ -543,7 +559,12 @@ function aptVerb(v, id) {
     say(LOOK.plant); return;
   }
   if (id === 'closet') {
-    if (v === 'Öffnen' || v === 'Benutzen') { say('Pyjama — aber erst nach dem Board.', 2000); return; }
+    if (v === 'Öffnen' || v === 'Benutzen') {
+      if (!state.f.ballOnBoard) { say('Pyjama — aber erst nach dem Board.', 2000); return; }
+      state.aria.inPajamas = true;
+      say('Pyjama an. Jetzt nur noch schlafen.', 1800);
+      return;
+    }
     say(LOOK.closet); return;
   }
   if (id === 'lamp')  { say(LOOK.lamp); return; }
@@ -605,21 +626,24 @@ function drawText3x5(str, x, y, s, color) {
   }
 }
 
-// Tiny stylised seagull logo, 7x3 pixels (flying V silhouette)
-function drawSeagull(x, y, color) {
+// Stylised seagull logo, scalable, flying-V silhouette.
+// Pattern grid is 7x3; `s` = pixel scale (1 = original 7x3, 3 = 21x9).
+function drawSeagull(x, y, s, color) {
+  s = s || 1;
   ctx.fillStyle = color || '#2a1a0a';
-  ctx.fillRect(x+0, y+0, 1, 1);
-  ctx.fillRect(x+6, y+0, 1, 1);
-  ctx.fillRect(x+1, y+1, 1, 1);
-  ctx.fillRect(x+2, y+1, 1, 1);
-  ctx.fillRect(x+4, y+1, 1, 1);
-  ctx.fillRect(x+5, y+1, 1, 1);
-  ctx.fillRect(x+3, y+2, 1, 1);
+  const pat = [
+    [1,0,0,0,0,0,1],
+    [0,1,1,0,1,1,0],
+    [0,0,0,1,0,0,0],
+  ];
+  for (let r = 0; r < 3; r++)
+    for (let c = 0; c < 7; c++)
+      if (pat[r][c]) ctx.fillRect(x + c*s, y + r*s, s, s);
 }
 
-// Procedural Loch-18 sign at baseline (cx, baseY). ~0.7x Aria height.
+// Procedural Loch-18 sign at baseline (cx, baseY). Logo + small subtitle.
 function drawHoleSign(cx, baseY) {
-  const bw = 62, bh = 23, postH = 16;
+  const bw = 62, bh = 24, postH = 16;
   const bx = Math.round(cx - bw/2), by = baseY - postH - bh;
   ctx.fillStyle = '#5a3a1e'; // Pfosten
   ctx.fillRect(bx + 8,     by + bh, 3, postH);
@@ -627,11 +651,11 @@ function drawHoleSign(cx, baseY) {
   ctx.fillStyle = '#2a1a0a'; ctx.fillRect(bx, by, bw, bh); // Rahmen
   ctx.fillStyle = '#f4efe2'; ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
   ctx.fillStyle = '#d8d0bc'; ctx.fillRect(bx + 1, by + bh - 2, bw - 2, 1);
-  const l1 = 'LOCH 18', l2 = 'PAR 3 · 142M';
-  drawText3x5(l1, Math.round(cx - textWidth3x5(l1, 2)/2), by + 3,  2, '#1e4a1a');
-  drawText3x5(l2, Math.round(cx - textWidth3x5(l2, 1)/2), by + 15, 1, '#2a1a0a');
-  // Small seagull logo top-right corner
-  drawSeagull(bx + bw - 10, by + 2);
+  // Big seagull logo centered horizontally, upper half (21x9 pixels)
+  drawSeagull(Math.round(cx - 10), by + 3, 3, '#1e4a1a');
+  // Compact subtitle at bottom (PAR 3 only — fits at size 2)
+  const l = 'PAR 3';
+  drawText3x5(l, Math.round(cx - textWidth3x5(l, 1)/2), by + 16, 1, '#2a1a0a');
 }
 
 // Animated ground bird (pigeon/crow silhouette) — hops + pecks on the fairway.
@@ -681,10 +705,10 @@ function drawRoundBall(bx, by, r) {
   }
 }
 
-// Aria reference height in render pixels (sprite height * SPRITE_SCALE)
+// Aria reference height in render pixels (sprite height * per-scene scale)
 function ariaHeightPx() {
   const ariaNat = IMG.spr_aria_idle_r ? IMG.spr_aria_idle_r.height : 90;
-  return Math.round(ariaNat * SPRITE_SCALE); // ~54 px
+  return Math.round(ariaNat * spriteScale());
 }
 // Helper: draw a sprite at (x, baselineY) at given rendered height,
 // width proportional to preserve aspect. baselineY = feet/base line.
@@ -712,44 +736,41 @@ function drawGolfScene(t) {
   drawDriftingClouds(t);
   ctx.restore();
 
-  // Ground bird — perspective-placed further back and up, well above bag
-  drawGroundBird(90, 170, t);
+  // Small bird — high in the sky, distant silhouette
+  drawGroundBird(90, 100, t);
 
   const aH = ariaHeightPx();
 
-  // Procedural info sign (replaces blurry spr_sign.png at small scale)
+  // Procedural info sign (seagull logo + PAR 3 subtitle)
   drawHoleSign(70, GAME_H - 2);
-
-  // Golf cart sprite — desaturated/darkened so it reads closer to the
-  // painted scene's muted palette (transition hack until we get a better
-  // sprite that matches the old look).
-  ctx.save();
-  ctx.filter = 'saturate(0.35) brightness(0.62) contrast(1.1) sepia(0.15)';
-  drawSpriteH(IMG.spr_cart, 220, GAME_H - 2, Math.round(aH * 1.1));
-  ctx.restore();
 
   // Golf bag — always drawn; the clubs leave once taken (narrative), but
   // the bag itself stays sitting on the grass.
   drawSpriteH(IMG.spr_bag, 150, GAME_H - 2, Math.round(aH * 0.55));
 
-  // Ball on fairway — right of the sign, standing on ground
-  if (!state.f.ballInHole && !_ball.flying) {
+  // Ball on fairway — right of the sign. Disappears once in the hole.
+  if (!state.f.ballInHole) {
     drawRoundBall(305, 205, 3);
   }
 
-  // Flying ball toward the distant flag
-  if (_ball.flying) {
-    const ball = computeBallPos();
-    drawRoundBall(ball.x, ball.y, 3);
-  }
-
-  // Tiny ball by the distant flag after chip-in
-  if (state.f.ballInHole) {
-    drawRoundBall(402, 138, 1);
-  }
-
   drawBruno(195, 210, t);
-  drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
+
+  // Cart ↔ Aria baseline sort: when Aria's feet are above the cart's
+  // baseline (y=208), she's visually behind the cart — draw her first.
+  const cartBaselineY = GAME_H - 2;
+  const drawCart = () => {
+    ctx.save();
+    ctx.filter = 'saturate(0.35) brightness(0.62) contrast(1.1) sepia(0.15)';
+    drawSpriteH(IMG.spr_cart, 220, cartBaselineY, Math.round(aH * 1.1));
+    ctx.restore();
+  };
+  if (state.aria.y < cartBaselineY) {
+    drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
+    drawCart();
+  } else {
+    drawCart();
+    drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
+  }
 }
 
 // Drifting clouds: three soft procedural clouds on the upper sky band.
@@ -798,17 +819,12 @@ function drawBruno(x, y, t) {
   if (sp) {
     // Panting breathing — slight scale-Y wobble so the body gently rises/falls.
     const breathe = 1 + 0.03 * Math.sin(t * 0.18);
-    const scale = SPRITE_SCALE * 0.55; // Bruno sits smaller than Aria stands
+    const scale = spriteScale() * 0.55; // Bruno sits smaller than Aria stands
     const sw = Math.round(sp.width * scale);
     const sh = Math.round(sp.height * scale * breathe);
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.fillRect(x-Math.round(sw/2), y, sw, 2);
     ctx.drawImage(sp, Math.round(x - sw/2), y - sh, sw, sh);
-    // Little pink tongue flashing (panting)
-    if (Math.floor(t / 14) % 2 === 0) {
-      ctx.fillStyle = '#e05a7a';
-      ctx.fillRect(x + Math.round(sw*0.42), y - Math.round(sh*0.55), 2, 2);
-    }
   }
   if (state.f.brunoBark > state.t) {
     ctx.fillStyle = C.ui_fg;
@@ -835,11 +851,8 @@ function drawDoorScene(t) {
     ctx.drawImage(IMG.spr_doormat, 240 - dw/2, 208 - dh, dw, dh);
   }
 
-  // Door open: black opening replaces the painted door.
-  if (state.f.doorOpen) {
-    ctx.fillStyle = '#1a0e05';
-    ctx.fillRect(160, 135, 160, 70);
-  }
+  // Door open: fade starts immediately after Klick-auf, so we do NOT
+  // paint a black opening box (looked like a floating rectangle).
 }
 
 // ---------- APARTMENT SCENE ----------
@@ -885,8 +898,8 @@ function drawAptScene(t) {
 
   // Sleeping Aria on bed
   if (state.aria.sleeping && IMG.spr_aria_sleep) {
-    const sh = Math.round(IMG.spr_aria_sleep.height * SPRITE_SCALE);
-    const sw = Math.round(IMG.spr_aria_sleep.width * SPRITE_SCALE);
+    const sh = Math.round(IMG.spr_aria_sleep.height * spriteScale());
+    const sw = Math.round(IMG.spr_aria_sleep.width * spriteScale());
     ctx.drawImage(IMG.spr_aria_sleep, 250, GAME_H - sh - 20, sw, sh);
     const zT = state.t - state.f.sleepStarted;
     const zy = 150 - (zT*0.4)%21;
@@ -905,7 +918,14 @@ function drawAptScene(t) {
 }
 
 // ---------- ARIA SPRITE ----------
-const SPRITE_SCALE = 0.6; // render AI sprites smaller so they fit the painted horizon
+// Per-scene sprite scaling. Golf is wide outdoor shot at 0.6.
+// Door + apartment will bump to 1.0 (Aria at natural 90 px) ONCE their
+// bgs get regenerated as wide-shots; current bgs are close-ups where 1.0
+// would make Aria dwarf the door, so we stay at 0.6 for now.
+const SCENE_SCALE = { title: 0.6, golf: 0.6, door: 0.6, apartment: 0.6, end: 0.6 };
+function spriteScale() { return SCENE_SCALE[state.scene] || 0.6; }
+// Back-compat for any inline reference that still names the old constant.
+const SPRITE_SCALE = 0.6;
 
 function drawAria(x, y, dir, t) {
   if (state.aria.hidden) return;
@@ -921,8 +941,8 @@ function drawAria(x, y, dir, t) {
     return;
   }
 
-  const sw = Math.round(sprite.width * SPRITE_SCALE);
-  const sh = Math.round(sprite.height * SPRITE_SCALE);
+  const sw = Math.round(sprite.width * spriteScale());
+  const sh = Math.round(sprite.height * spriteScale());
   ctx.save();
   ctx.translate(x, y);
   if (dir < 0) ctx.scale(-1, 1);
@@ -1061,7 +1081,7 @@ function drawSpeech() {
   const bh = lines.length * lineH + 9;
   let bx = state.aria.x - bw/2;
   bx = clamp(bx, 6, W - bw - 6);
-  let by = state.aria.y - 54 - bh;
+  let by = state.aria.y - ariaHeightPx() - bh;
   if (by < 3) by = 3;
   // Bubble
   ctx.fillStyle = C.speech_border;
