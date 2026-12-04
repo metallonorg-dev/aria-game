@@ -591,6 +591,10 @@ function aptVerb(v, id) {
         fadeTo(1, () => {
           state.scene = 'end';
           state.phase = 'enter';
+          // Fade back IN so scr_end is actually visible (bug: the fade
+          // overlay used to stay at 1.0 forever → black screen with
+          // just the ENDE text visible).
+          fadeTo(0);
         });
       }, 2000);
       return;
@@ -969,7 +973,11 @@ function drawAptScene(t) {
     const sleepScale = 0.9;
     const sh = Math.round(IMG.spr_aria_sleep.height * sleepScale);
     const sw = Math.round(IMG.spr_aria_sleep.width * sleepScale);
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(IMG.spr_aria_sleep, 355, GAME_H - sh - 10, sw, sh);
+    ctx.restore();
     const zT = state.t - state.f.sleepStarted;
     const zy = 150 - (zT*0.4)%21;
     ctx.fillStyle = C.frame;
@@ -992,7 +1000,7 @@ function drawAptScene(t) {
 // (bed, closet, desk, bookshelf all at proper scale) so Aria renders
 // at 1.0 (~90 px tall) — anything smaller looks tiny next to the
 // painted furniture.
-const SCENE_SCALE = { title: 0.6, golf: 0.6, door: 0.6, apartment: 2.0, end: 0.6 };
+const SCENE_SCALE = { title: 0.6, golf: 0.6, door: 0.6, apartment: 1.6, end: 0.6 };
 function spriteScale() { return SCENE_SCALE[state.scene] || 0.6; }
 // Back-compat for any inline reference that still names the old constant.
 const SPRITE_SCALE = 0.6;
@@ -1016,7 +1024,13 @@ function drawAria(x, y, dir, t) {
   ctx.save();
   ctx.translate(x, y);
   if (dir < 0) ctx.scale(-1, 1);
+  // Enable smoothing JUST for Aria so a 1.6x non-integer scale doesn't
+  // produce uneven chunky pixels; her sprite source is only 60x90 and
+  // looks blocky at nearest-neighbor upscales. Other assets stay pixelated.
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(sprite, -Math.round(sw/2), -sh, sw, sh);
+  ctx.imageSmoothingEnabled = false;
   ctx.restore();
 
   // Changing into pyjamas: draw a chunky NAKED Aria silhouette (brown
