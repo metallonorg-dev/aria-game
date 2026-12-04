@@ -1004,14 +1004,19 @@ function drawAria(x, y, dir, t) {
     return;
   }
 
-  const sw = Math.round(sprite.width * spriteScale());
-  const sh = Math.round(sprite.height * spriteScale());
+  // Normalise render size against a 90-px reference source. Older 60x90
+  // assets scale 1:1 with SCENE_SCALE; new 120x180 hi-res assets scale at
+  // half, so the rendered figure is the SAME physical size but with 4x
+  // the source pixels to draw from (much less blocky in the apartment).
+  const refH = 90 * spriteScale();
+  const actualScale = refH / sprite.height;
+  const sw = Math.round(sprite.width * actualScale);
+  const sh = Math.round(sprite.height * actualScale);
   ctx.save();
   ctx.translate(x, y);
   if (dir < 0) ctx.scale(-1, 1);
-  // Enable smoothing JUST for Aria so a 1.6x non-integer scale doesn't
-  // produce uneven chunky pixels; her sprite source is only 60x90 and
-  // looks blocky at nearest-neighbor upscales. Other assets stay pixelated.
+  // Enable smoothing JUST for Aria so non-integer scales don't produce
+  // chunky nearest-neighbor pixels. Other assets stay pixelated.
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(sprite, -Math.round(sw/2), -sh, sw, sh);
