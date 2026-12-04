@@ -259,16 +259,19 @@ function hotspotsGolf() {
 }
 
 function hotspotsDoor() {
-  // Measured against composited 480x210 bg_door: door at x=160..320, y=135..205.
-  // Order matters: smaller hotspots sitting on top of the door (note, doormat)
-  // come FIRST so they win hit-testing over the door rect.
+  // Measured against Imagen bg_door (zip 14): door x~175..315 / y~5..175,
+  // WILLKOMMEN doormat painted x~195..290 / y~178..200, staircase handrail
+  // x~15..160 bottom-left, arched window x~360..470 right. Order matters:
+  // smaller hotspots sitting on top of the door come FIRST so they win
+  // hit-testing over the door rect. 'note' (indoor-golf flyer) is no longer
+  // painted on the door — Imagen's door only has a nameplate + peephole +
+  // handle — so the Flyer hotspot is removed; the LOOK dialog line is gone.
   return [
-    { id:'note',    name:'Flyer',         rect:[180,148,24,24],  approachX:200, approachY:210 },
-    { id:'doormat', name:'Fußmatte',      rect:[219,200,42,8],   approachX:240, approachY:210, hidden: state.f.keyFound },
-    { id:'bell',    name:'Klingel',       rect:[324,165,12,12],  approachX:330, approachY:210 },
-    { id:'door',    name:'Wohnungstür',   rect:[160,135,160,70], approachX:240, approachY:210 },
-    { id:'stairs',  name:'Treppe',        rect:[95,170,70,40],   approachX:130, approachY:210 },
-    { id:'window',  name:'Fenster',       rect:[335,145,65,55],  approachX:390, approachY:210 },
+    { id:'doormat', name:'Fußmatte',      rect:[195,178,95,22],  approachX:240, approachY:210, hidden: state.f.keyFound },
+    { id:'bell',    name:'Klingel',       rect:[160,75,15,20],   approachX:180, approachY:210 },
+    { id:'door',    name:'Wohnungstür',   rect:[175,5,140,170],  approachX:240, approachY:210 },
+    { id:'stairs',  name:'Treppe',        rect:[15,120,145,90],  approachX:95,  approachY:210 },
+    { id:'window',  name:'Fenster',       rect:[355,10,120,170], approachX:415, approachY:210 },
     { id:'floor',   name:'Flur',          rect:[0,195,W,15],     approachX:240, approachY:210 },
   ].filter(h => !h.hidden);
 }
