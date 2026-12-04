@@ -1066,10 +1066,10 @@ function drawAria(x, y, dir, t) {
     rect(0.28, 0.63, 0.19, 0.37, skin);
     rect(0.53, 0.63, 0.19, 0.37, skin);
 
-    // Mosaic / pixelation overlay — finer semi-transparent checker over
-    // the body region. Smaller blocks read as actual pixelation rather
-    // than a quilt pattern.
-    const BLK = Math.max(3, Math.round(sc * 3));
+    // Mosaic / pixelation overlay — very fine semi-transparent checker.
+    // Keep blocks small so it reads as a proper pixelation effect at any
+    // SCENE_SCALE (apartment 1.6 would still only produce 3-px blocks).
+    const BLK = Math.max(2, Math.round(sc * 1.5));
     ctx.save();
     ctx.globalAlpha = 0.45;
     ctx.fillStyle = skinDk;
@@ -1275,7 +1275,9 @@ function walkBounds() {
   // walkable zone is a narrow central strip. Any click outside this gets
   // clamped in so Aria doesn't end up standing on the desk.
   if (state.scene === 'apartment') {
-    return { minX: 170, maxX: 340, minY: 190, maxY: GAME_H };
+    // maxX kept tight so the 96-px-wide Aria sprite (center ± 48 px)
+    // doesn't visually walk into the bed on the right (bed starts ~x=355).
+    return { minX: 170, maxX: 305, minY: 190, maxY: GAME_H };
   }
   return { minX: 15, maxX: W - 15, minY: 185, maxY: GAME_H };
 }
