@@ -158,7 +158,7 @@ const UI_TOP = GAME_H;
 const ASSET_FILES = [
   'bg_golf', 'bg_door', 'bg_apartment',
   'scr_title', 'scr_end',
-  'spr_aria_idle_r', 'spr_aria_swing', 'spr_aria_sleep', 'spr_aria_pyjama',
+  'spr_aria_idle_r', 'spr_aria_swing', 'spr_aria_pyjama',
   'spr_bruno_idle',
   'spr_bag', 'spr_sign', 'spr_cart', 'spr_doormat',
 ];
@@ -587,18 +587,17 @@ function aptVerb(v, id) {
       if (!state.f.ballOnBoard) { say('Erst der Ball aufs Board. Tradition.', 2200); return; }
       if (state.sunset < 0.6) { say('Noch zu früh. Erst die Sonne lassen.', 2000); return; }
       if (state.f.lightOn) { say('Erst das Licht aus.', 1600); return; }
+      // No intermediate sleep-sprite scene — just hide Aria and fade
+      // straight to scr_end (which already shows her asleep in bed).
       state.aria.sleeping = true;
-      state.f.sleepStarted = state.t;
+      say('Gute Nacht.', 1200);
       setTimeout(() => {
         fadeTo(1, () => {
           state.scene = 'end';
           state.phase = 'enter';
-          // Fade back IN so scr_end is actually visible (bug: the fade
-          // overlay used to stay at 1.0 forever → black screen with
-          // just the ENDE text visible).
           fadeTo(0);
         });
-      }, 2000);
+      }, 900);
       return;
     }
     say(LOOK.bed); return;
@@ -968,27 +967,8 @@ function drawAptScene(t) {
   // ball on top; the "ball placed" moment is just the dialog line.
 
   if (!state.aria.sleeping) drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
-
-  // Sleeping Aria on bed. Sleep sprite uses a fixed 0.9 scale regardless
-  // of SCENE_SCALE (apartment is now 2.0 for Aria walking, which would
-  // make the horizontal sleep sprite 240 px wide — way bigger than the
-  // ~115 px painted bed).
-  if (state.aria.sleeping && IMG.spr_aria_sleep) {
-    const sleepScale = 0.9;
-    const sh = Math.round(IMG.spr_aria_sleep.height * sleepScale);
-    const sw = Math.round(IMG.spr_aria_sleep.width * sleepScale);
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(IMG.spr_aria_sleep, 355, GAME_H - sh - 10, sw, sh);
-    ctx.restore();
-    const zT = state.t - state.f.sleepStarted;
-    const zy = 150 - (zT*0.4)%21;
-    ctx.fillStyle = C.frame;
-    ctx.font = 'bold 14px monospace';
-    ctx.fillText('z', 320, zy);
-    ctx.fillText('Z', 332, zy-10);
-  }
+  // No separate sleep-on-bed sprite anymore — the transition fades
+  // straight to scr_end, which already shows Aria asleep.
 
   // Darkness overlay at night if lamp off
   if (night > 0.6 && !state.f.lightOn) {
