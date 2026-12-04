@@ -246,6 +246,7 @@ function hotspotsGolf() {
   const hs = [
     { id:'bag',   name:'Golftasche', rect:[135,178,30,32],  approachX:155, approachY:210 },
     { id:'bruno', name:'Bruno',      rect:[170,180,55,30],  approachX:195, approachY:210 },
+    { id:'bird',  name:'Krähe',      rect:[78,108,24,22],   approachX:90,  approachY:210 },
     { id:'ball',  name:'Golfball',   rect:[298,198,18,12],  approachX:300, approachY:210, hidden: state.f.ballInHole },
     { id:'flag',  name:'Fahne',      rect:[260,55,55,80],   approachX:280, approachY:210 },
     { id:'sign',  name:'Schild',     rect:[34,164,72,44],   approachX:70,  approachY:210 },
@@ -308,6 +309,7 @@ const LOOK = {
   tree_r:  'Birke am Rand des Fairways. Elegant, fast zerbrechlich.',
   distant: 'Ah, dahinten auf dem Kranichplatz ist der Manfred-Gedächtnisgraben.',
   sky:     'Grauer Himmel. Typisch Brandenburg.',
+  bird:    'Eine Krähe. Pickt stolz im Gras rum als wär sie Platzwart. Hat garantiert mehr Birdies gesehen als ich.',
   door:    'Meine Wohnungstür, aber die Hausnummer bleibt geheim. In Berlin gibt es zu viele Stalker.',
   doormat: '"Herzlich willkommen" — etwas abgelaufen.',
   bell:    'Die Klingel. Für Gäste.',
@@ -345,6 +347,11 @@ function verbOn(hotspot) {
 function useItemOn(itemId, targetId) {
   if (itemId === 'club' && targetId === 'ball' && state.scene === 'golf' && !state.f.ballInHole) {
     swingAndChipIn();
+    state.activeItem = null;
+    return;
+  }
+  if (itemId === 'club' && targetId === 'bird' && state.scene === 'golf') {
+    say('Ein Birdie zählt nur mit dem Ball, Aria. Nicht mit der echten Krähe.', 3200);
     state.activeItem = null;
     return;
   }
@@ -426,6 +433,12 @@ function golfVerb(v, id) {
       return;
     }
     say(LOOK.cart); return;
+  }
+  if (id === 'bird') {
+    if (v === 'Nehmen')   { say('Krähen lassen sich nicht einfach einstecken. Leider.', 2000); return; }
+    if (v === 'Reden')    { say('Ey Krähe! Wie weit ist der Flug zum Grün? ... Keine Antwort. Rude.', 2800); return; }
+    if (v === 'Benutzen') { say('Die Krähe benutzt eher mich als umgekehrt.', 2000); return; }
+    say(LOOK.bird, 3000); return;
   }
   if (id === 'tree_l'){ say(LOOK.tree_l); return; }
   if (id === 'tree_r'){ say(LOOK.tree_r); return; }
