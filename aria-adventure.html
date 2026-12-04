@@ -97,11 +97,31 @@
     border-radius: 4px;
   }
   .hint { color: #5a6a5a; font-size: 11px; margin-top: 8px; }
+  .siteurl {
+    display: block;
+    width: 960px;
+    margin: 10px 0 0;
+    padding: 10px 0;
+    text-align: center;
+    background: #1a0f14;
+    color: #ff2fa0;
+    text-shadow: 0 0 6px #ff2fa0, 0 0 14px #ff2fa0;
+    font-family: 'Georgia', serif;
+    font-weight: bold;
+    font-size: 36px;
+    letter-spacing: 2px;
+    text-decoration: none;
+    border: 3px solid #ff2fa0;
+    box-shadow: 0 0 12px rgba(255,47,160,0.5);
+    box-sizing: border-box;
+  }
+  .siteurl:hover { background: #2a0f1e; }
 </style>
 </head>
 <body>
 <h2>Golf ist mehr als ein Sport. Es ist ein Lebensgefühl.</h2>
 <canvas id="c" width="480" height="300"></canvas>
+<a class="siteurl" href="https://www.indigolf.de">www.indigolf.de</a>
 <div id="err"></div>
 <div class="hint">Linksklick: Verb/Objekt/Laufen · Rechtsklick auf Objekt: Anschauen</div>
 
@@ -205,7 +225,7 @@ const state = {
   verb: DEFAULT_VERB,
   activeItem: null,
   hover: null,
-  aria: { x: 240, y: 210, tx: 240, ty: 210, dir: 1, walkFrame: 0, swinging: 0, inPajamas:false, sleeping:false, hidden:false },
+  aria: { x: 240, y: 210, tx: 240, ty: 210, dir: 1, walkFrame: 0, swinging: 0, inPajamas:false, sleeping:false, hidden:false, changing:0 },
   inv: [],
   speech: null,
   fade: 0,
@@ -282,7 +302,8 @@ function hotspotsApt() {
   return [
     { id:'switch',   name:'Lichtschalter', rect:[48,138,16,18],  approachX:70,  approachY:210 },
     { id:'window',   name:'Fenster',       rect:[0,20,105,145],  approachX:60,  approachY:210 },
-    { id:'poster',   name:'Poster',        rect:[115,10,120,105],approachX:170, approachY:210 },
+    { id:'poster',   name:'Poster',        rect:[295,5,65,55],   approachX:325, approachY:210 },
+    { id:'tv',       name:'Fernseher',     rect:[138,88,62,42],  approachX:170, approachY:210 },
     { id:'board',    name:'Sammelboard',   rect:[240,0,100,85],  approachX:290, approachY:210 },
     { id:'closet',   name:'Kleiderschrank',rect:[395,10,85,200], approachX:400, approachY:210 },
     { id:'bed',      name:'Bett',          rect:[215,110,180,95],approachX:305, approachY:210 },
@@ -325,6 +346,7 @@ const LOOK = {
   closet:  'Mein Kleiderschrank. Alles ordentlich. Meistens.',
   bed:     'Mein Bett. Verführerisch gemütlich.',
   lamp:    'IKEA-Lampe. Standard.',
+  tv:      'Mein alter Flatscreen. Mehr für Netflix und die Senioren-Golf-Tour auf Eurosport als für echtes Fernsehen.',
   mat:     'Putting-Matte. Jeden Tag 10 Minuten.',
   ballMat: 'Ein alter Trainingsball. Hat schon viel gesehen.',
 };
@@ -373,7 +395,7 @@ function useItemOn(itemId, targetId) {
   if (itemId === 'ball' && targetId === 'board' && state.scene === 'apartment' && !state.f.ballOnBoard) {
     state.inv = state.inv.filter(i => i.id !== 'ball');
     state.f.ballOnBoard = true;
-    say('Platz 18 — endlich voll. Siebzehn Jahre Sammeln.', 3200);
+    say('Wieder einer dazu. Das Board wird immer voller — jedes Birdie seinen Platz.', 3200);
     return;
   }
   say('Das passt nicht zusammen.', 1600);
@@ -529,10 +551,10 @@ function aptVerb(v, id) {
         if (!state.f.ballOnBoard) {
           state.inv = state.inv.filter(i=>i.id!=='ball');
           state.f.ballOnBoard = true;
-          say('Platz 18 — endlich voll. Siebzehn Jahre Sammeln.', 3200);
+          say('Wieder einer dazu. Das Board wird immer voller — jedes Birdie seinen Platz.', 3200);
         }
       } else if (state.f.ballOnBoard) {
-        say('Komplett. Alle 18.', 1600);
+        say('Schön aufgereiht — jeder Ball erzählt seine Runde.', 2600);
       } else {
         say('Ich brauche den Ball dazu.', 1600);
       }
@@ -575,6 +597,10 @@ function aptVerb(v, id) {
   }
   if (id === 'photo') { say(LOOK.photo, 3200); return; }
   if (id === 'poster'){ say(LOOK.poster, 3600); return; }
+  if (id === 'tv') {
+    if (v === 'Benutzen' || v === 'Öffnen') { say('Nicht jetzt — heute Abend wird gesammelt, nicht geglotzt.', 2600); return; }
+    say(LOOK.tv, 3600); return;
+  }
   if (id === 'plant') {
     if (v === 'Benutzen') { say('Nein, gegossen hab ich sie gestern.', 1800); return; }
     say(LOOK.plant); return;
@@ -582,8 +608,15 @@ function aptVerb(v, id) {
   if (id === 'closet') {
     if (v === 'Öffnen' || v === 'Benutzen') {
       if (!state.f.ballOnBoard) { say('Pyjama — aber erst nach dem Board.', 2000); return; }
-      state.aria.inPajamas = true;
-      say('Pyjama an. Jetzt nur noch schlafen.', 1800);
+      if (state.aria.inPajamas) { say('Pyjama ist schon an.', 1500); return; }
+      if (state.aria.changing > state.t) return;
+      state.aria.changing = state.t + 120;
+      say('Umziehen... nicht hingucken!', 2000);
+      setTimeout(() => {
+        state.aria.changing = 0;
+        state.aria.inPajamas = true;
+        say('Pyjama an. Jetzt nur noch schlafen.', 1800);
+      }, 2000);
       return;
     }
     say(LOOK.closet); return;
@@ -908,10 +941,8 @@ function drawAptScene(t) {
     drawRoundBall(123, 202, 3);
   }
 
-  // 18th ball placed on board — approximate slot at bottom-right of grid
-  if (state.f.ballOnBoard) {
-    drawRoundBall(322, 72, 5);
-  }
+  // Painted board already shows empty slots — we don't draw a composite
+  // ball on top; the "ball placed" moment is just the dialog line.
 
   if (!state.aria.sleeping) drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
 
@@ -937,11 +968,12 @@ function drawAptScene(t) {
 }
 
 // ---------- ARIA SPRITE ----------
-// Per-scene sprite scaling. Golf is wide outdoor shot at 0.6.
-// Door + apartment will bump to 1.0 (Aria at natural 90 px) ONCE their
-// bgs get regenerated as wide-shots; current bgs are close-ups where 1.0
-// would make Aria dwarf the door, so we stay at 0.6 for now.
-const SCENE_SCALE = { title: 0.6, golf: 0.6, door: 0.6, apartment: 0.6, end: 0.6 };
+// Per-scene sprite scaling. Golf is a wide outdoor shot at 0.6. Door
+// scene doesn't draw Aria. Apartment bg is now a wide room painting
+// (bed, closet, desk, bookshelf all at proper scale) so Aria renders
+// at 1.0 (~90 px tall) — anything smaller looks tiny next to the
+// painted furniture.
+const SCENE_SCALE = { title: 0.6, golf: 0.6, door: 0.6, apartment: 1.0, end: 0.6 };
 function spriteScale() { return SCENE_SCALE[state.scene] || 0.6; }
 // Back-compat for any inline reference that still names the old constant.
 const SPRITE_SCALE = 0.6;
@@ -967,6 +999,32 @@ function drawAria(x, y, dir, t) {
   if (dir < 0) ctx.scale(-1, 1);
   ctx.drawImage(sprite, -Math.round(sw/2), -sh, sw, sh);
   ctx.restore();
+
+  // SCUMM-style censor mosaic while Aria is changing into pyjamas.
+  // Covers the torso/hip so the sprite itself can stay dressed — the
+  // joke is the chunky pink mosaic, not actual nudity.
+  if (state.aria.changing > state.t) {
+    const cx = x;
+    const top = y - Math.round(sh * 0.78);
+    const bot = y - Math.round(sh * 0.22);
+    const cw = Math.round(sw * 0.75);
+    const left = cx - Math.round(cw / 2);
+    ctx.save();
+    ctx.fillStyle = '#ff2f8a';
+    ctx.fillRect(left, top, cw, bot - top);
+    ctx.fillStyle = '#ffb3d1';
+    const cell = 4;
+    for (let dy = 0; dy < bot - top; dy += cell) {
+      for (let dx = 0; dx < cw; dx += cell) {
+        if (((dx / cell) + (dy / cell)) % 2 === 0) continue;
+        ctx.fillRect(left + dx, top + dy, cell - 1, cell - 1);
+      }
+    }
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 9px monospace';
+    ctx.fillText('ZENSUR', left + 4, top - 2);
+    ctx.restore();
+  }
 }
 
 // ---------- UI ----------
@@ -1079,24 +1137,19 @@ function drawTitle(t) {
 }
 
 function drawEnd(t) {
-  if (IMG.scr_end) {
-    ctx.drawImage(IMG.scr_end, 0, 0);
-    // Dark strip at top for ENDE text
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(0, 0, W, 54);
-  } else {
-    ctx.fillStyle = C.black;
-    ctx.fillRect(0, 0, W, H);
-  }
+  // Plain dark end screen — the painted bedroom (scr_end) was pulled, it
+  // didn't match the rest of the scene.
+  ctx.fillStyle = C.black;
+  ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = C.ui_border;
-  ctx.font = 'bold 30px Georgia, serif';
-  ctx.fillText('ENDE', W/2 - 42, 40);
+  ctx.font = 'bold 48px Georgia, serif';
+  ctx.fillText('ENDE', W/2 - 64, H/2 - 10);
   ctx.fillStyle = C.ui_fg;
-  ctx.font = 'italic 14px Georgia, serif';
-  ctx.fillText('Gute Nacht, Aria.', W/2 - 78, H - 28);
+  ctx.font = 'italic 16px Georgia, serif';
+  ctx.fillText('Gute Nacht, Aria.', W/2 - 86, H/2 + 24);
   ctx.fillStyle = C.ui_fg_dim;
   ctx.font = '11px monospace';
-  ctx.fillText('Klicke für Neustart', W/2 - 74, H - 12);
+  ctx.fillText('Klicke für Neustart', W/2 - 74, H - 18);
 }
 
 // ---------- SPEECH BUBBLE ----------
