@@ -298,18 +298,23 @@ function hotspotsDoor() {
 }
 
 function hotspotsApt() {
-  // Measured against 480x210 bg_apartment.
+  // Measured against the new 480x210 bg_apartment (cozy Scandinavian zip-6).
+  // Layout left -> right: desk+lamp+stool, bookshelf+TV, window with
+  // Fernsehturm + radiator + Monstera on sill, poster + Papa-photo + ball
+  // board, bed + nightstand, closet far right. 'ballMat' removed — no
+  // putting mat is painted in this bg.
   return [
-    { id:'switch',   name:'Lichtschalter', rect:[48,138,16,18],  approachX:70,  approachY:210 },
-    { id:'window',   name:'Fenster',       rect:[0,20,105,145],  approachX:60,  approachY:210 },
-    { id:'poster',   name:'Poster',        rect:[295,5,65,55],   approachX:325, approachY:210 },
-    { id:'tv',       name:'Fernseher',     rect:[138,88,62,42],  approachX:170, approachY:210 },
-    { id:'board',    name:'Sammelboard',   rect:[240,0,100,85],  approachX:290, approachY:210 },
-    { id:'closet',   name:'Kleiderschrank',rect:[395,10,85,200], approachX:400, approachY:210 },
-    { id:'bed',      name:'Bett',          rect:[215,110,180,95],approachX:305, approachY:210 },
-    { id:'ballMat',  name:'Golfball',      rect:[115,195,16,12], approachX:125, approachY:210,
-      hidden: state.f.ballOnBoard || state.inv.find(i=>i.id==='ball') !== undefined },
-  ].filter(h => !h.hidden);
+    { id:'lamp',     name:'Lampe',         rect:[40,85,40,55],    approachX:85,  approachY:210 },
+    { id:'tv',       name:'Fernseher',     rect:[138,85,65,48],   approachX:170, approachY:210 },
+    { id:'switch',   name:'Lichtschalter', rect:[190,62,18,20],   approachX:200, approachY:210 },
+    { id:'plant',    name:'Monstera',      rect:[228,85,52,65],   approachX:255, approachY:210 },
+    { id:'window',   name:'Fenster',       rect:[205,20,100,128], approachX:255, approachY:210 },
+    { id:'poster',   name:'Poster',        rect:[295,5,65,55],    approachX:325, approachY:210 },
+    { id:'photo',    name:'Foto',          rect:[332,58,34,25],   approachX:345, approachY:210 },
+    { id:'board',    name:'Sammelboard',   rect:[344,65,68,55],   approachX:378, approachY:210 },
+    { id:'bed',      name:'Bett',          rect:[355,115,115,90], approachX:320, approachY:210 },
+    { id:'closet',   name:'Kleiderschrank',rect:[440,15,40,190],  approachX:420, approachY:210 },
+  ];
 }
 
 function hotspotsForScene() {
@@ -948,21 +953,23 @@ function drawAptScene(t) {
     ctx.restore();
   }
 
-  // Small golf ball on the floor left of the bed (invisible if picked up)
-  if (!state.f.ballOnBoard && !state.inv.find(i=>i.id==='ball')) {
-    drawRoundBall(123, 202, 3);
-  }
+  // No putting mat is painted in the new apartment, so no stray floor ball
+  // either. The ball picked up in Scene 1 is already in inventory.
 
   // Painted board already shows empty slots — we don't draw a composite
   // ball on top; the "ball placed" moment is just the dialog line.
 
   if (!state.aria.sleeping) drawAria(state.aria.x, state.aria.y, state.aria.dir, t);
 
-  // Sleeping Aria on bed
+  // Sleeping Aria on bed. Sleep sprite uses a fixed 0.9 scale regardless
+  // of SCENE_SCALE (apartment is now 2.0 for Aria walking, which would
+  // make the horizontal sleep sprite 240 px wide — way bigger than the
+  // ~115 px painted bed).
   if (state.aria.sleeping && IMG.spr_aria_sleep) {
-    const sh = Math.round(IMG.spr_aria_sleep.height * spriteScale());
-    const sw = Math.round(IMG.spr_aria_sleep.width * spriteScale());
-    ctx.drawImage(IMG.spr_aria_sleep, 250, GAME_H - sh - 20, sw, sh);
+    const sleepScale = 0.9;
+    const sh = Math.round(IMG.spr_aria_sleep.height * sleepScale);
+    const sw = Math.round(IMG.spr_aria_sleep.width * sleepScale);
+    ctx.drawImage(IMG.spr_aria_sleep, 355, GAME_H - sh - 10, sw, sh);
     const zT = state.t - state.f.sleepStarted;
     const zy = 150 - (zT*0.4)%21;
     ctx.fillStyle = C.frame;
@@ -985,7 +992,7 @@ function drawAptScene(t) {
 // (bed, closet, desk, bookshelf all at proper scale) so Aria renders
 // at 1.0 (~90 px tall) — anything smaller looks tiny next to the
 // painted furniture.
-const SCENE_SCALE = { title: 0.6, golf: 0.6, door: 0.6, apartment: 1.0, end: 0.6 };
+const SCENE_SCALE = { title: 0.6, golf: 0.6, door: 0.6, apartment: 2.0, end: 0.6 };
 function spriteScale() { return SCENE_SCALE[state.scene] || 0.6; }
 // Back-compat for any inline reference that still names the old constant.
 const SPRITE_SCALE = 0.6;
@@ -1012,30 +1019,70 @@ function drawAria(x, y, dir, t) {
   ctx.drawImage(sprite, -Math.round(sw/2), -sh, sw, sh);
   ctx.restore();
 
-  // SCUMM-style censor mosaic while Aria is changing into pyjamas.
-  // Covers the torso/hip so the sprite itself can stay dressed — the
-  // joke is the chunky pink mosaic, not actual nudity.
+  // Changing into pyjamas: draw a chunky NAKED Aria silhouette (brown
+  // skin tone, black hair) on top of the clothed sprite, then overlay a
+  // semi-transparent mosaic so the figure reads as 'pixelated censoring'
+  // — you see her shape and skin colour but no detail. Classic SCUMM/
+  // Japanese-TV mosaic joke.
   if (state.aria.changing > state.t) {
-    const cx = x;
-    const top = y - Math.round(sh * 0.78);
-    const bot = y - Math.round(sh * 0.22);
-    const cw = Math.round(sw * 0.75);
-    const left = cx - Math.round(cw / 2);
+    const sc = spriteScale();
+    const H2 = Math.round(90 * sc);
+    const W2 = Math.round(60 * sc);
+    const topY = y - H2;
+    const skin = '#b17a52';
+    const skinDk = '#7a4a2a';
+    const hair = '#141414';
+    const left = x - W2/2;
+
+    function rect(fx, fy, fw, fh, c) {
+      ctx.fillStyle = c;
+      ctx.fillRect(Math.round(left + fx * W2), Math.round(topY + fy * H2),
+                   Math.round(fw * W2), Math.round(fh * H2));
+    }
+
+    // Hair cap
+    rect(0.30, 0.00, 0.40, 0.09, hair);
+    // Head
+    rect(0.32, 0.06, 0.36, 0.15, skin);
+    // Neck + shoulders
+    rect(0.40, 0.19, 0.20, 0.04, skin);
+    rect(0.18, 0.22, 0.64, 0.08, skin);
+    // Torso (chest) with slight shading
+    rect(0.26, 0.28, 0.48, 0.26, skin);
+    rect(0.40, 0.33, 0.20, 0.04, skinDk);   // chest suggestion
+    // Arms hanging at sides
+    rect(0.08, 0.26, 0.12, 0.30, skin);
+    rect(0.80, 0.26, 0.12, 0.30, skin);
+    // Hips
+    rect(0.28, 0.54, 0.44, 0.10, skin);
+    rect(0.46, 0.60, 0.08, 0.04, skinDk);   // hip crease suggestion
+    // Legs
+    rect(0.28, 0.63, 0.19, 0.37, skin);
+    rect(0.53, 0.63, 0.19, 0.37, skin);
+
+    // Mosaic / pixelation overlay — chunky semi-transparent checker over
+    // the body region. BLK scales with sprite so blocks stay visible.
+    const BLK = Math.max(6, Math.round(sc * 7));
     ctx.save();
-    ctx.fillStyle = '#ff2f8a';
-    ctx.fillRect(left, top, cw, bot - top);
-    ctx.fillStyle = '#ffb3d1';
-    const cell = 4;
-    for (let dy = 0; dy < bot - top; dy += cell) {
-      for (let dx = 0; dx < cw; dx += cell) {
-        if (((dx / cell) + (dy / cell)) % 2 === 0) continue;
-        ctx.fillRect(left + dx, top + dy, cell - 1, cell - 1);
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = skinDk;
+    const sx0 = Math.floor(left / BLK) * BLK;
+    const sy0 = Math.floor(topY / BLK) * BLK;
+    for (let py = sy0; py < y; py += BLK) {
+      for (let px = sx0; px < left + W2; px += BLK) {
+        if ((Math.floor(px/BLK) + Math.floor(py/BLK)) % 2 === 0) {
+          ctx.fillRect(px, py, BLK - 1, BLK - 1);
+        }
       }
     }
-    ctx.fillStyle = '#000';
-    ctx.font = 'bold 9px monospace';
-    ctx.fillText('ZENSUR', left + 4, top - 2);
     ctx.restore();
+
+    // ZENSUR label above head
+    ctx.fillStyle = '#ff2fa0';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('ZENSUR', x, topY - 4);
+    ctx.textAlign = 'left';
   }
 }
 
@@ -1149,19 +1196,26 @@ function drawTitle(t) {
 }
 
 function drawEnd(t) {
-  // Plain dark end screen — the painted bedroom (scr_end) was pulled, it
-  // didn't match the rest of the scene.
-  ctx.fillStyle = C.black;
-  ctx.fillRect(0, 0, W, H);
+  // scr_end: painted sleeping Aria in the modern apartment — regenerated
+  // to match bg_apartment's Scandinavian/warm palette.
+  if (IMG.scr_end) {
+    ctx.drawImage(IMG.scr_end, 0, 0);
+    // Dark strip at top so the ENDE title is always readable.
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(0, 0, W, 54);
+  } else {
+    ctx.fillStyle = C.black;
+    ctx.fillRect(0, 0, W, H);
+  }
   ctx.fillStyle = C.ui_border;
-  ctx.font = 'bold 48px Georgia, serif';
-  ctx.fillText('ENDE', W/2 - 64, H/2 - 10);
+  ctx.font = 'bold 30px Georgia, serif';
+  ctx.fillText('ENDE', W/2 - 42, 40);
   ctx.fillStyle = C.ui_fg;
-  ctx.font = 'italic 16px Georgia, serif';
-  ctx.fillText('Gute Nacht, Aria.', W/2 - 86, H/2 + 24);
+  ctx.font = 'italic 14px Georgia, serif';
+  ctx.fillText('Gute Nacht, Aria.', W/2 - 78, H - 28);
   ctx.fillStyle = C.ui_fg_dim;
   ctx.font = '11px monospace';
-  ctx.fillText('Klicke für Neustart', W/2 - 74, H - 18);
+  ctx.fillText('Klicke für Neustart', W/2 - 74, H - 12);
 }
 
 // ---------- SPEECH BUBBLE ----------
