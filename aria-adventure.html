@@ -772,10 +772,12 @@ function drawRoundBall(bx, by, r) {
   }
 }
 
-// Aria reference height in render pixels (sprite height * per-scene scale)
+// Aria reference height in render pixels. LOCKED to the 90-px source
+// reference — do NOT read IMG.spr_aria_idle_r.height, because the hi-res
+// sprite is now 180 px tall which would double every bag/cart scale that
+// hangs off this value. drawAria normalises the render size the same way.
 function ariaHeightPx() {
-  const ariaNat = IMG.spr_aria_idle_r ? IMG.spr_aria_idle_r.height : 90;
-  return Math.round(ariaNat * spriteScale());
+  return Math.round(90 * spriteScale());
 }
 // Helper: draw a sprite at (x, baselineY) at given rendered height,
 // width proportional to preserve aspect. baselineY = feet/base line.
