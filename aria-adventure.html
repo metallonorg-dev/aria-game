@@ -328,7 +328,7 @@ const LOOK = {
   bag:     'Meine Golftasche. Papa hat sie mir zum 25. geschenkt.',
   bruno:   'Mein Bruno. Treuester Freund und bester Caddy.',
   ball:    'Mein Titleist. Jetzt rein mit dir!',
-  flag:    'Lange steife Stange, kleine Fahne obendrauf. Loch 18 — wer kann da schon widerstehen?',
+  flag:    'Die Fahne ist heute in Höchstform. Wahrscheinlich hat sie sich extra schön für mich gebügelt.',
   sign:    'Golf in Wall, mein Lieblingsclub. Rustikal, aber immerhin nahe an Berlin.',
   cart:    'Ein altes E-Cart, nicht so geil wie die in Apeldör.',
   tree_l:  'Eine mächtige Brandenburger Eiche. Steht hier bestimmt schon ewig.',
@@ -447,7 +447,7 @@ function golfVerb(v, id) {
     return;
   }
   if (id === 'flag') {
-    if (v === 'Nehmen')   { say('Rausziehen? Erst wenn der Ball tief drin ist. Reihenfolge ist wichtig.', 2800); return; }
+    if (v === 'Nehmen')   { say('Souvenir? Nein. Beim letzten Fahnendiebstahl mussten Papa und ich drei Runden Strafarbeit auf der Range.', 3600); return; }
     if (v === 'Benutzen') { say('Da rein mit dem Ball!', 1600); return; }
     say(LOOK.flag, 3200);
     return;
