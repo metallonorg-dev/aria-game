@@ -524,7 +524,10 @@ function doorVerb(v, id) {
     if (v === 'Benutzen') { say('Zurück ins Treppenhaus? Nein — hier ist zuhause.', 2200); return; }
     say(LOOK.stairs); return;
   }
-  if (id === 'window') { say(LOOK.window); return; }
+  if (id === 'window') {
+    say('Blick auf die Berliner Dächer. Dahinten der Fernsehturm — fast schon zu Hause.', 3200);
+    return;
+  }
   if (id === 'floor')  { say(LOOK.floor); return; }
 }
 
@@ -895,13 +898,9 @@ function drawDoorScene(t) {
     ctx.fillStyle = C.wall1; ctx.fillRect(0, 0, W, GAME_H);
   }
 
-  // Doormat sprite: flat on floor DIRECTLY IN FRONT OF the door (not on it).
-  // Per spec: ~30x6 px, centred x=240, bottom y=208 (just above the floor
-  // line of 210, so it reads as resting on the Dielen planks).
-  if (!state.f.keyFound && IMG.spr_doormat) {
-    const dw = 42, dh = 8;
-    ctx.drawImage(IMG.spr_doormat, 240 - dw/2, 208 - dh, dw, dh);
-  }
+  // Doormat is PAINTED into the background (WILLKOMMEN) — no sprite
+  // overlay. The doormat hotspot still resolves clicks on the painted
+  // area, and hides once keys+marker have been taken.
 
   // Door open: fade starts immediately after Klick-auf, so we do NOT
   // paint a black opening box (looked like a floating rectangle).
