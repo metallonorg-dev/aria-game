@@ -158,7 +158,7 @@ const UI_TOP = GAME_H;
 const ASSET_FILES = [
   'bg_golf', 'bg_door', 'bg_apartment',
   'scr_title', 'scr_end',
-  'spr_aria_idle_r', 'spr_aria_swing', 'spr_aria_sleep',
+  'spr_aria_idle_r', 'spr_aria_swing', 'spr_aria_sleep', 'spr_aria_pyjama',
   'spr_bruno_idle',
   'spr_bag', 'spr_sign', 'spr_cart', 'spr_doormat',
 ];
@@ -313,7 +313,7 @@ function hotspotsApt() {
     { id:'photo',    name:'Foto',          rect:[332,58,34,25],   approachX:345, approachY:210 },
     { id:'board',    name:'Sammelboard',   rect:[344,65,68,55],   approachX:378, approachY:210 },
     { id:'bed',      name:'Bett',          rect:[355,115,115,90], approachX:320, approachY:210 },
-    { id:'closet',   name:'Kleiderschrank',rect:[440,15,40,190],  approachX:420, approachY:210 },
+    { id:'closet',   name:'Kleiderschrank',rect:[418,8,62,200],   approachX:410, approachY:210 },
   ];
 }
 
@@ -938,22 +938,24 @@ function drawAptScene(t) {
     ctx.restore();
   }
 
-  // Warm radial glow emanating from the nightstand lamp next to the
-  // bed (~420, 130 in the painted bg). Slow flicker + radius pulse so
-  // it feels like a quirky old bulb warming up instead of the flat
-  // rectangle that used to sit over the top-left of the room.
+  // Two warm glows when the light switch is on: the IKEA desk lamp on
+  // the far left and the smaller nightstand lamp next to the bed. Slow
+  // flicker + radius pulse so both feel like quirky old bulbs.
   if (state.f.lightOn) {
-    const lx = 420, ly = 130;
     const flicker = 0.85 + 0.15 * Math.sin(t * 0.21) + 0.05 * Math.sin(t * 1.3);
-    const radius  = 150 * (0.95 + 0.05 * Math.sin(t * 0.17));
-    const grad = ctx.createRadialGradient(lx, ly, 2, lx, ly, radius);
-    grad.addColorStop(0,    `rgba(255, 232, 150, ${0.55 * flicker})`);
-    grad.addColorStop(0.35, `rgba(255, 190,  90, ${0.25 * flicker})`);
-    grad.addColorStop(1,     'rgba(255, 170,  60, 0)');
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, GAME_H);
+    function lampGlow(lx, ly, baseRadius, intensity) {
+      const r = baseRadius * (0.95 + 0.05 * Math.sin(t * 0.17));
+      const g = ctx.createRadialGradient(lx, ly, 2, lx, ly, r);
+      g.addColorStop(0,    `rgba(255, 232, 150, ${0.65 * intensity * flicker})`);
+      g.addColorStop(0.35, `rgba(255, 190,  90, ${0.30 * intensity * flicker})`);
+      g.addColorStop(1,     'rgba(255, 170,  60, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, GAME_H);
+    }
+    lampGlow(60,  100, 170, 1.00); // IKEA desk lamp on the far left (primary)
+    lampGlow(420, 135, 120, 0.75); // nightstand lamp next to the bed
     ctx.restore();
   }
 
@@ -1008,7 +1010,8 @@ const SPRITE_SCALE = 0.6;
 function drawAria(x, y, dir, t) {
   if (state.aria.hidden) return;
   const swing = state.aria.swinging > state.t;
-  const sprite = swing ? IMG.spr_aria_swing : IMG.spr_aria_idle_r;
+  const pajama = state.aria.inPajamas && IMG.spr_aria_pyjama;
+  const sprite = swing ? IMG.spr_aria_swing : (pajama ? IMG.spr_aria_pyjama : IMG.spr_aria_idle_r);
 
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.fillRect(x-8, y, 16, 2);
@@ -1074,9 +1077,10 @@ function drawAria(x, y, dir, t) {
     rect(0.28, 0.63, 0.19, 0.37, skin);
     rect(0.53, 0.63, 0.19, 0.37, skin);
 
-    // Mosaic / pixelation overlay — chunky semi-transparent checker over
-    // the body region. BLK scales with sprite so blocks stay visible.
-    const BLK = Math.max(6, Math.round(sc * 7));
+    // Mosaic / pixelation overlay — finer semi-transparent checker over
+    // the body region. Smaller blocks read as actual pixelation rather
+    // than a quilt pattern.
+    const BLK = Math.max(3, Math.round(sc * 3));
     ctx.save();
     ctx.globalAlpha = 0.45;
     ctx.fillStyle = skinDk;
