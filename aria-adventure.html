@@ -390,7 +390,9 @@ function useItemOn(itemId, targetId) {
       fadeTo(1, () => {
         state.scene = 'apartment';
         state.phase = 'enter';
-        state.aria.x = 30; state.aria.y = 210; state.aria.tx = 90; state.aria.ty = 210; state.aria.dir = 1;
+        // Spawn inside the walkable floor strip so she isn't standing
+        // on the desk/stool when the fade clears.
+        state.aria.x = 175; state.aria.y = 210; state.aria.tx = 240; state.aria.ty = 210; state.aria.dir = 1;
         say('Zuhause. Was für eine Runde.', 2400);
         fadeTo(0);
       });
@@ -1280,6 +1282,17 @@ function drawSpeech() {
 }
 
 // ---------- WALK + TICK ----------
+function walkBounds() {
+  // Per-scene walkable floor strip. The apartment has furniture against
+  // both side walls (desk+stool on the left, bed on the right), so the
+  // walkable zone is a narrow central strip. Any click outside this gets
+  // clamped in so Aria doesn't end up standing on the desk.
+  if (state.scene === 'apartment') {
+    return { minX: 170, maxX: 340, minY: 190, maxY: GAME_H };
+  }
+  return { minX: 15, maxX: W - 15, minY: 185, maxY: GAME_H };
+}
+
 function updateWalk() {
   const a = state.aria;
   if (a.sleeping || a.hidden) { a.walking = false; return; }
@@ -1625,8 +1638,9 @@ cvs.addEventListener('click', (ev) => {
 
   // Walk to clicked point (within game area) — not in first-person door scene
   if (state.scene !== 'door' && p.y < GAME_H && p.y > 170) {
-    state.aria.tx = clamp(p.x, 15, W-15);
-    state.aria.ty = clamp(p.y, 185, GAME_H);
+    const b = walkBounds();
+    state.aria.tx = clamp(p.x, b.minX, b.maxX);
+    state.aria.ty = clamp(p.y, b.minY, b.maxY);
     pendingAction = null;
   }
 });
@@ -1639,8 +1653,9 @@ function walkToAndRun(hotspot) {
   }
   const ax = hotspot.approachX !== undefined ? hotspot.approachX : (hotspot.rect[0]+hotspot.rect[2]/2);
   const ay = hotspot.approachY !== undefined ? hotspot.approachY : 186;
-  state.aria.tx = clamp(ax, 15, W-15);
-  state.aria.ty = clamp(ay, 185, GAME_H);
+  const b = walkBounds();
+  state.aria.tx = clamp(ax, b.minX, b.maxX);
+  state.aria.ty = clamp(ay, b.minY, b.maxY);
   pendingAction = { hotspot };
 }
 
