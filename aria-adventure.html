@@ -36,6 +36,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Indigolf — Aria (Kapitel 1)</title>
 <style>
   body {
@@ -82,6 +83,7 @@
     border: 3px solid #d4a017;
     box-shadow: 0 0 24px rgba(0,0,0,0.6);
     cursor: crosshair;
+    touch-action: manipulation;
   }
   #err {
     display: none;
@@ -116,9 +118,48 @@
     box-sizing: border-box;
   }
   .siteurl:hover { background: #2a0f1e; }
+
+  /* Mobile / narrow viewport: responsive layout. Desktop (>1000px) is untouched. */
+  @media (max-width: 1000px) {
+    canvas {
+      width: 100%;
+      max-width: 960px;
+      height: auto;
+      aspect-ratio: 8 / 5;
+    }
+    #err, .siteurl {
+      width: auto;
+      max-width: 960px;
+      align-self: stretch;
+    }
+    .siteurl { font-size: clamp(18px, 6vw, 36px); }
+  }
+
+  /* Rotate-device nudge: only on narrow portrait screens. Invisible on desktop. */
+  #rotateHint {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(14, 26, 22, 0.96);
+    color: #e8d090;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 18px;
+    text-align: center;
+    padding: 40px 24px;
+    box-sizing: border-box;
+  }
+  #rotateHint .icon { font-size: 48px; margin-bottom: 16px; }
+  @media (max-width: 900px) and (orientation: portrait) {
+    #rotateHint { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+  }
 </style>
 </head>
 <body>
+<div id="rotateHint">
+  <div class="icon">↻</div>
+  <div>Bitte dreh dein Gerät quer, um Aria zu spielen.</div>
+</div>
 <h2>Golf ist mehr als ein Sport. Es ist ein Lebensgefühl.</h2>
 <canvas id="c" width="480" height="300"></canvas>
 <a class="siteurl" href="https://www.indigolf.de" target="_blank" rel="noopener noreferrer">www.indigolf.de</a>
@@ -1670,6 +1711,79 @@ function resetGame() {
   _ball = { x: 305, y: 205, flying: false, startT: 0 };
   pendingAction = null;
 }
+
+// ---------- TOUCH INPUT (additive; desktop mouse flow untouched) ----------
+(function setupTouch() {
+  if (!('ontouchstart' in window)) return;
+
+  const hint = document.querySelector('.hint');
+  if (hint) hint.textContent = 'Tippen: Verb/Objekt/Laufen · Lange tippen auf Objekt: Anschauen';
+
+  const LONG_MS = 450;
+  const MOVE_TOL = 12;
+  let longTimer = null;
+  let longFired = false;
+  let startX = 0, startY = 0;
+
+  function touchToCanvas(t) {
+    const rect = cvs.getBoundingClientRect();
+    return {
+      x: (t.clientX - rect.left) * (W / rect.width),
+      y: (t.clientY - rect.top) * (H / rect.height)
+    };
+  }
+
+  cvs.addEventListener('touchstart', (ev) => {
+    if (ev.touches.length !== 1) return;
+    const t = ev.touches[0];
+    startX = t.clientX; startY = t.clientY;
+    longFired = false;
+    clearTimeout(longTimer);
+    longTimer = setTimeout(() => {
+      longFired = true;
+      startMusic();
+      const p = touchToCanvas(t);
+      const h = hitHotspot(p.x, p.y);
+      if (h) {
+        state.verb = 'Anschauen';
+        state.activeItem = null;
+        walkToAndRun(h);
+      }
+    }, LONG_MS);
+  }, {passive: true});
+
+  cvs.addEventListener('touchmove', (ev) => {
+    const t = ev.touches[0];
+    if (!t) return;
+    if (Math.abs(t.clientX - startX) > MOVE_TOL ||
+        Math.abs(t.clientY - startY) > MOVE_TOL) {
+      clearTimeout(longTimer);
+      longTimer = null;
+    }
+  }, {passive: true});
+
+  cvs.addEventListener('touchend', (ev) => {
+    clearTimeout(longTimer);
+    longTimer = null;
+    if (longFired) ev.preventDefault();
+  }, {passive: false});
+
+  cvs.addEventListener('touchcancel', () => {
+    clearTimeout(longTimer);
+    longTimer = null;
+    longFired = false;
+  });
+
+  // Belt-and-suspenders: block the synthetic click that follows a long-press
+  // in the capture phase, before the real click handler runs.
+  cvs.addEventListener('click', (ev) => {
+    if (longFired) {
+      longFired = false;
+      ev.stopImmediatePropagation();
+      ev.preventDefault();
+    }
+  }, true);
+})();
 
 // ---------- MAIN LOOP ----------
 function render() {
